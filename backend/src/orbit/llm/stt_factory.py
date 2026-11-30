@@ -11,7 +11,8 @@ def build_stt(
     access: OpenAIAccess | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> SpeechToText | None:
-    """fake면 가짜 구현, openai면 OpenAI 구현이다. openai인데 키가 없으면 None(API는 503)이다.
+    """fake면 가짜 구현, openai·openrouter면 같은 OpenAI 호환 구현이다(주소·키만 다르다).
+    선택한 provider의 키가 없으면 None(API는 503)이다.
 
     모델 ID가 비었거나 별칭이면 `Settings`를 만들 때 이미 실패한다. 키가 있으면 여기서도
     다시 검증한다.
@@ -19,11 +20,15 @@ def build_stt(
     if settings.stt_provider == "fake":
         return FakeSpeechToText()
     resolved = access if access is not None else OpenAIAccess()
-    if resolved.openai_api_key is None:
+    if settings.stt_provider == "openrouter":
+        key, base_url = resolved.openrouter_api_key, resolved.openrouter_base_url
+    else:
+        key, base_url = resolved.openai_api_key, resolved.openai_base_url
+    if key is None:
         return None
     return OpenAISpeechToText(
-        api_key=resolved.openai_api_key,
+        api_key=key,
         model_id=settings.stt_model_id,
-        base_url=resolved.openai_base_url,
+        base_url=base_url,
         transport=transport,
     )

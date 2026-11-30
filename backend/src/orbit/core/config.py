@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     connector_mode: Literal["sim", "google"] = "sim"
 
     # 메일 색인 (ADR-0019 §4·§6)
-    embedding_provider: Literal["openai", "fake"] = "openai"
+    embedding_provider: Literal["openai", "openrouter", "fake"] = "openai"
     embedding_model_id: str = Field(default="text-embedding-3-small", min_length=1)
     mail_index_sync_interval_seconds: float = Field(default=900.0, gt=0)
     mail_index_query_stale_seconds: float = Field(default=300.0, ge=0)
@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     injection_guard: Literal["off", "jev"] = "off"
 
     # 음성 입력 (ADR-0025)
-    stt_provider: Literal["openai", "fake"] = "openai"
+    stt_provider: Literal["openai", "openrouter", "fake"] = "openai"
     stt_model_id: str = DEFAULT_STT_MODEL_ID
     voice_max_transcribes_per_hour: int = Field(default=DEFAULT_MAX_TRANSCRIBES_PER_HOUR, gt=0)
     voice_max_seconds_per_day: float = Field(default=DEFAULT_MAX_SECONDS_PER_DAY, gt=0)
@@ -101,6 +101,15 @@ class Settings(BaseSettings):
     @classmethod
     def _fixed_stt_model_id(cls, value: str) -> str:
         return validate_stt_model_id(value)  # 빈 값·별칭이면 ValueError라 시작이 실패한다
+
+    @model_validator(mode="after")
+    def _openrouter_model_ids_are_prefixed(self) -> "Settings":
+        # OpenRouter 모델 ID는 `제공자/모델` 형식이다(ADR-0043). 접두사 없는 기본값을 막는다.
+        if self.embedding_provider == "openrouter" and "/" not in self.embedding_model_id:
+            raise ValueError("embedding provider가 openrouter이면 모델 ID에 '/'가 있어야 한다")
+        if self.stt_provider == "openrouter" and "/" not in self.stt_model_id:
+            raise ValueError("stt provider가 openrouter이면 모델 ID에 '/'가 있어야 한다")
+        return self
 
     # 운영 배포 (ADR-0022)
     embedded_worker: bool = False  # true면 API 프로세스가 작업 워커를 같은 이벤트 루프에서 돌린다
@@ -253,10 +262,14 @@ class LLMSettings(BaseSettings):
     # API 키 빈 값 거절은 선택한 provider의 키에만 건다(`_provider_requirements`).
     # 쓰지 않는 provider의 키가 `.env`에 빈 값으로 남아 있어도 시작을 막지 않는다.
 
-    @field_validator("llm_reasoning_effort", "llm_price_source", mode="before")
+    @field_validator(
+        "llm_reasoning_effort", "llm_price_source", "openrouter_api_key", mode="before"
+    )
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         # `.env`에서 `KEY=`처럼 비워 둔 값은 설정하지 않은 것으로 본다.
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -286,6 +299,8 @@ class LLMSettings(BaseSettings):
         if key is not None and not key.get_secret_value().strip():
             raise ValueError("API 키가 비어 있다")
         if self.llm_provider == "openrouter":
+            if self.llm_reasoning_effort == "minimal":
+                raise ValueError("OpenRouter는 추론 강도 minimal을 지원하지 않는다")
             if self.openrouter_api_key is None:
                 raise ValueError("provider가 openrouter이면 ORBIT_OPENROUTER_API_KEY가 필요하다")
             if not self.llm_provider_order:
@@ -324,24 +339,30 @@ def get_llm_settings() -> LLMSettings:
 
 
 class OpenAIAccess(BaseSettings):
-    """OpenAI 키·주소만 읽는다. 모델 ID가 필요 없는 호출(STT)이 `LLMSettings` 없이 쓰려는 것이다.
+    """OpenAI·OpenRouter 키·주소만 읽는다. 모델 ID가 필요 없는 호출(STT)이 `LLMSettings` 없이
+    쓰려는 것이다.
 
-    환경 변수는 `LLMSettings`와 같다(`ORBIT_OPENAI_API_KEY`, `ORBIT_OPENAI_BASE_URL`).
+    환경 변수는 `LLMSettings`와 같다(`ORBIT_OPENAI_API_KEY`, `ORBIT_OPENAI_BASE_URL`,
+    `ORBIT_OPENROUTER_API_KEY`, `ORBIT_OPENROUTER_BASE_URL`).
     """
 
     model_config = SettingsConfigDict(env_prefix="ORBIT_", extra="ignore")
 
     openai_api_key: SecretStr | None = None
     openai_base_url: str = "https://api.openai.com/v1"
+    openrouter_api_key: SecretStr | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
-    @field_validator("openai_api_key", mode="before")
+    @field_validator("openai_api_key", "openrouter_api_key", mode="before")
     @classmethod
     def _blank_key_is_unset(cls, value: object) -> object:
+        if isinstance(value, SecretStr):
+            value = value.get_secret_value()
         if isinstance(value, str) and not value.strip():
             return None
         return value
 
-    @field_validator("openai_base_url")
+    @field_validator("openai_base_url", "openrouter_base_url")
     @classmethod
     def _require_https(cls, value: str) -> str:
         if not value.startswith("https://"):
