@@ -1,6 +1,6 @@
 # ADR-0043 — 운영 환경의 모델 호출을 OpenRouter로 모은다
 
-- 상태: 실험 중 (2026-11-30 개발자 결정. 실호출 확인 전)
+- 상태: 채택 (2026-11-30 개발자 결정, 같은 날 실호출 확인)
 - 작성일: 2026-11-30
 - 근거: ADR-0009(LLM 인터페이스), ADR-0022(GCP VM 배포), ADR-0025(음성 입력), ADR-0042(v1 Agent 구성)
 
@@ -15,7 +15,7 @@
 
 - `openai/gpt-6-luna`는 `reasoning`·`reasoning_effort` 파라미터를 지원한다. 지원 강도는 `none`, `low`, `medium`, `high`, `xhigh`, `max`이고 기본값은 `medium`이다. `minimal`은 목록에 없다.
 - `POST /api/v1/embeddings`가 있다. `openai/text-embedding-3-small`은 1536차원이고 단가는 입력 100만 토큰당 $0.02다.
-- `POST /api/v1/audio/transcriptions`가 있고 multipart 업로드를 받는다. 문서에는 Whisper와 GPT-4o Transcribe가 STT 모델로 나온다. 정확한 모델 ID는 확인하지 못했다.
+- `POST /api/v1/audio/transcriptions`가 있고 multipart 업로드를 받는다. STT 모델 ID는 `openai/gpt-4o-transcribe`다(아래 실호출 확인).
 
 ## 결정
 
@@ -37,10 +37,15 @@
 - 평가 v1의 수치(dev 0.723, test 0.708)는 OpenAI 직접 호출과 추론 강도 `none`으로 측정했다. OpenRouter + `low` 조합에서 같은 성공률이 나오는지는 측정하지 않았다.
 - 같은 임베딩 모델이라도 경로가 바뀌면 벡터가 완전히 같다는 보장은 없다. 운영 색인은 아직 없으므로 처음부터 OpenRouter 경로로 만든다.
 
-## 미검증
+## 실호출 확인 (2026-11-30, 합성 입력)
 
-- `provider.require_parameters=true`와 `reasoning`을 함께 보냈을 때 라우팅이 실패하지 않는지
-- 임베딩·STT 요청에서 `provider.data_collection: "deny"` 같은 라우팅 옵션을 받는지
-- STT 모델 ID
+구현한 코드 경로로 실제 OpenRouter 키를 써서 한 번씩 호출했다. 총비용은 $0.01 미만이다.
 
-구현 뒤 실제 키로 채팅·임베딩·STT를 한 번씩 호출해 확인한다. 예상 비용은 $0.01 미만이고, 실행 전에 승인을 받는다. 확인하면 상태를 `채택`으로 바꾼다.
+- 채팅: `openai/gpt-6-luna`, `provider.order=["openai"]`, `require_parameters=true`, `reasoning.effort=low`로 호출해 정상 응답을 받았다. 응답 제공자는 OpenAI였다.
+- 임베딩: `openai/text-embedding-3-small`에 `provider.data_collection: "deny"`를 넣어 호출했다. 1536차원 벡터가 돌아왔다.
+- STT: macOS `say`로 만든 한국어 합성 음성을 `openai/gpt-4o-transcribe`로 전사했다. 문장이 맞게 나왔다.
+
+## 남은 확인
+
+- STT 요청에는 데이터 수집 차단 옵션이 없다. 실제 메일·음성을 보내기 전에 OpenRouter 계정의 개인정보 설정에서 데이터를 저장·학습에 쓰는 제공자를 막는다.
+- OpenRouter + `low` 구성의 성공률은 측정하지 않았다.
