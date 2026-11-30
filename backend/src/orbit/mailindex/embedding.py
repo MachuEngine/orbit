@@ -93,6 +93,7 @@ class OpenAIEmbedder:
         base_url: str = "https://api.openai.com/v1",
         timeout_s: float = 30.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        extra_body: dict[str, Any] | None = None,
     ) -> None:
         if not api_key.get_secret_value().strip():
             raise ValueError("OpenAI API 키가 비어 있다")
@@ -103,6 +104,7 @@ class OpenAIEmbedder:
         self._url = base_url.rstrip("/") + "/embeddings"
         self._timeout = timeout_s
         self._transport = transport
+        self._extra_body = extra_body or {}
         self.api_calls = 0  # 성공한 요청 수(평가 실행기의 비용 기록용)
         self.usage_tokens = 0  # 응답 `usage.total_tokens` 누적. 응답에 없으면 더하지 않는다
 
@@ -118,7 +120,12 @@ class OpenAIEmbedder:
 
     async def _batch(self, batch: list[str]) -> list[list[float]]:
         headers = {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
-        body = {"model": self._model_id, "input": batch, "encoding_format": "float"}
+        body = {
+            "model": self._model_id,
+            "input": batch,
+            "encoding_format": "float",
+            **self._extra_body,
+        }
         # httpx 예외(요청 헤더에 키가 있다)가 __context__에 붙지 않게 except 밖에서 던진다.
         error: EmbeddingError | None = None
         resp: httpx.Response | None = None
@@ -162,9 +169,19 @@ def _parse(resp: httpx.Response, expected: int) -> list[list[float]]:
 
 
 def build_embedder(settings: Settings, llm_settings: LLMSettings | None = None) -> Embedder:
-    """설정에서 임베더를 만든다. openai면 `ORBIT_OPENAI_API_KEY`가 필요하다(`LLMSettings`)."""
+    """설정에서 임베더를 만든다. openai면 `ORBIT_OPENAI_API_KEY`, openrouter면
+    `ORBIT_OPENROUTER_API_KEY`가 필요하다(`LLMSettings`)."""
     if settings.embedding_provider == "fake":
         return FakeEmbedder()
+    if settings.embedding_provider == "openrouter":
+        if llm_settings is None or llm_settings.openrouter_api_key is None:
+            raise ValueError("임베딩 provider가 openrouter이면 ORBIT_OPENROUTER_API_KEY가 필요하다")
+        return OpenAIEmbedder(
+            api_key=llm_settings.openrouter_api_key,
+            model_id=settings.embedding_model_id,
+            base_url=llm_settings.openrouter_base_url,
+            extra_body={"provider": {"data_collection": "deny"}},
+        )
     if llm_settings is None or llm_settings.openai_api_key is None:
         raise ValueError("임베딩 provider가 openai이면 ORBIT_OPENAI_API_KEY가 필요하다")
     return OpenAIEmbedder(

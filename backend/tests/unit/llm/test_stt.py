@@ -145,3 +145,37 @@ def test_build_stt_selects_by_settings() -> None:
     assert build_stt(Settings(database_url=db), OpenAIAccess(openai_api_key=None)) is None
     built = build_stt(Settings(database_url=db), OpenAIAccess(openai_api_key=SecretStr(KEY)))
     assert isinstance(built, OpenAISpeechToText) and built.model_id == "gpt-transcribe"
+
+
+async def test_build_stt_openrouter_uses_openrouter_key_and_url() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"text": "합성 전사"})
+
+    s = Settings(
+        database_url=SecretStr("postgresql://x"),
+        stt_provider="openrouter",
+        stt_model_id="openai/synthetic-stt",
+    )
+    # OpenAI 키만 있으면 openrouter provider는 키 없음으로 본다
+    assert build_stt(s, OpenAIAccess(openai_api_key=SecretStr(KEY))) is None
+    built = build_stt(
+        s,
+        OpenAIAccess(openai_api_key=None, openrouter_api_key=SecretStr("or-" + KEY)),
+        httpx.MockTransport(handler),
+    )
+    assert isinstance(built, OpenAISpeechToText)
+    await built.transcribe(AUDIO, content_type="audio/webm")
+    assert str(seen[0].url) == "https://openrouter.ai/api/v1/audio/transcriptions"
+    assert seen[0].headers["authorization"] == "Bearer or-" + KEY
+
+
+def test_openai_access_rejects_http_openrouter_url() -> None:
+    with pytest.raises(ValidationError):
+        OpenAIAccess(openrouter_base_url="http://x.test/v1")
+
+
+def test_openai_access_blank_openrouter_key_is_unset() -> None:
+    assert OpenAIAccess(openrouter_api_key=SecretStr(" ")).openrouter_api_key is None

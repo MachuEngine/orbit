@@ -79,6 +79,7 @@ class OpenRouterLLM:
         self._model_id = validate_model_id(settings.llm_model_id)
         self._accepted_ids = frozenset(settings.llm_accepted_response_model_ids)
         self._provider_order = tuple(settings.llm_provider_order)
+        self._reasoning_effort = settings.llm_reasoning_effort
         if settings.openrouter_api_key is None:
             raise ValueError("OpenRouter API 키가 없다")
         self._api_key = settings.openrouter_api_key
@@ -129,6 +130,8 @@ class OpenRouterLLM:
             body["max_tokens"] = request.max_output_tokens
         if self._send_temperature and request.temperature is not None:
             body["temperature"] = request.temperature
+        if self._reasoning_effort is not None:
+            body["reasoning"] = {"effort": self._reasoning_effort}
         return body
 
     async def _once(self, request: LLMRequest) -> LLMResponse:

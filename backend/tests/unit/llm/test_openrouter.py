@@ -321,3 +321,19 @@ async def test_4xx_message_is_opt_in_and_truncated() -> None:
         await llm.complete(_request())
     text = str(info.value)
     assert "HTTP 404" in text and "가" * 200 in text and "가" * 201 not in text
+
+
+async def test_reasoning_effort_sent_only_when_set() -> None:
+    server = Server(_json(200, _ok_body()), _json(200, _ok_body()))
+    await _llm(server, llm_reasoning_effort="low").complete(_request())
+    await _llm(server).complete(_request())
+    with_effort, without = (json.loads(r.content) for r in server.requests)
+    assert with_effort["reasoning"] == {"effort": "low"}
+    assert "reasoning" not in without
+
+
+def test_config_info_records_reasoning_effort() -> None:
+    info = llm_config_info(_settings(llm_reasoning_effort="low"))
+    assert info["reasoning_effort"] == "low"
+    assert info["reasoning_items_roundtrip"] is False
+    assert llm_config_info(_settings())["reasoning_effort"] is None
