@@ -18,14 +18,6 @@ async def test_fixed_workflow_llm_wait_obeys_episode_deadline(
     app_url: str, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
     script: list[dict[str, Any]] = [{"text": '{"category": "일정 조회"}'}, {"text": "끝"}]
-    # 기한은 DB 준비도 포함한다. 느린 러너에서 첫 준비(연결·캐시)가 0.3초를 넘지 않게 먼저 데운다.
-    warm = task(f"warm-{kind}", ["내일 일정을 알려줘"], gold=read_gold())
-    await run(
-        app_url,
-        [warm],
-        {warm.task_id: script},
-        sut=lambda: create_sut("runflow_v0", pattern="fixed_workflow"),
-    )
     original = ScriptedLLM.complete
     seen: list[str | None] = []
 
