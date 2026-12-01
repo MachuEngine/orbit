@@ -17,6 +17,7 @@ from orbit.runflow.patterns import CATEGORIES
 async def test_fixed_workflow_llm_wait_obeys_episode_deadline(
     app_url: str, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
+    script: list[dict[str, Any]] = [{"text": '{"category": "일정 조회"}'}, {"text": "끝"}]
     original = ScriptedLLM.complete
     seen: list[str | None] = []
 
@@ -28,17 +29,17 @@ async def test_fixed_workflow_llm_wait_obeys_episode_deadline(
 
     monkeypatch.setattr(ScriptedLLM, "complete", complete)
     t = task(f"deadline-{kind}", ["내일 일정을 알려줘"], gold=read_gold())
-    script: list[dict[str, Any]] = [{"text": '{"category": "일정 조회"}'}, {"text": "끝"}]
     async with asyncio.timeout(5):
         summary, env, _ = await run(
             app_url,
             [t],
             {t.task_id: script},
             sut=lambda: create_sut("runflow_v0", pattern="fixed_workflow"),
-            budget=Budget(max_seconds=0.3),
+            budget=Budget(max_seconds=2.0),  # 느린 CI 러너에서 DB 준비가 0.3초를 넘겼다
         )
     result = only(summary)
-    assert kind in seen  # DB 준비 시간이 아니라 의도한 모델 경계에서 대기했다.
+    # DB 준비 시간이 아니라 의도한 모델 경계에서 대기했다.
+    assert kind in seen, (seen, result.failure_type, result.detail, result.latency_ms)
     assert (result.failure_type, result.detail) == ("budget_exceeded", "time")
     assert result.cost_usd is None  # 취소된 진행 중 LLM 호출은 비용 미상이다.
     assert result.llm_calls_by_kind is not None and result.llm_calls_by_kind[kind] == 1

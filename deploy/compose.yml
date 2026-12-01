@@ -1,0 +1,108 @@
+# Orbit 운영 Compose (ADR-0022). GCP e2-micro VM 한 대용.
+# 비밀값은 ORBIT_SECRETS_DIR(호스트 tmpfs, 기본 /run/orbit)의 파일에서만 온다. deploy/scripts/decrypt-secrets.sh가 푼다.
+#   postgres.env  POSTGRES_PASSWORD, ORBIT_OWNER_PASSWORD, ORBIT_APP_PASSWORD
+#   migrate.env   ORBIT_DATABASE_URL, ORBIT_MIGRATION_DATABASE_URL (orbit_owner 접속)
+#   app.env       ORBIT_DATABASE_URL (orbit_app 접속), Google·LLM 설정과 키. orbit_owner 비밀번호는 없다.
+#   data_key, session_signing_key  앱 컨테이너에 읽기 전용으로 마운트한다.
+# 사용: docker compose -f deploy/compose.yml up -d --build   (deploy/scripts/deploy.sh가 감싼다)
+name: orbit
+
+x-orbit-image: &orbit-image
+  image: orbit-app:local
+  build:
+    context: ..
+    dockerfile: Dockerfile
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg17
+    restart: unless-stopped
+    env_file: ${ORBIT_SECRETS_DIR:-/run/orbit}/postgres.env
+    environment:
+      POSTGRES_DB: orbit
+      POSTGRES_USER: postgres
+    # e2-micro(RAM 1GB)용 축소 설정. 포트는 publish하지 않는다(Compose 내부 네트워크만).
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c effective_cache_size=192MB
+      -c work_mem=2MB
+      -c maintenance_work_mem=32MB
+      -c max_connections=30
+      -c wal_buffers=4MB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../backend/db/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 300m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orbit"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [orbit]
+
+  migrate:
+    <<: *orbit-image
+    # 일회성: orbit_owner로 head까지 올리고 끝난다. alembic.ini는 이미지에 없어 API로 호출한다.
+    command:
+      - python
+      - -c
+      - |
+        from alembic import command
+        from alembic.config import Config
+        cfg = Config()
+        cfg.set_main_option("script_location", "/app/backend/migrations")
+        command.upgrade(cfg, "head")
+    env_file: ${ORBIT_SECRETS_DIR:-/run/orbit}/migrate.env
+    user: "${ORBIT_APP_UID:-10001}:${ORBIT_APP_UID:-10001}"
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [orbit]
+
+  app:
+    <<: *orbit-image
+    init: true
+    # 종료 상한: uvicorn 정상 종료 5초(UVICORN_GRACEFUL_SHUTDOWN_SECONDS) + 워커 대기 20초(orbit.runflow.embedded.STOP_TIMEOUT_SECONDS) = 25초.
+    # 40초는 이 합보다 15초 길다.
+    stop_grace_period: 40s
+    restart: unless-stopped
+    # 상한 근거: 기본 Kiwi 설정의 메모리 측정값(2026-11 측정 최대 641MiB, 이번 macOS 측정 586~654MiB)에 여유를 더한 값.
+    # 1GB VM에는 Postgres(300m)와 합쳐 물리 메모리를 넘으므로 스왑 2GB가 전제다(deploy/README.md).
+    mem_limit: 800m
+    env_file: ${ORBIT_SECRETS_DIR:-/run/orbit}/app.env
+    user: "${ORBIT_APP_UID:-10001}:${ORBIT_APP_UID:-10001}"
+    environment:
+      ORBIT_EMBEDDED_WORKER: "true"
+      ORBIT_DATA_KEY_FILE: /run/orbit-keys/data_key
+      ORBIT_SESSION_SIGNING_KEY_FILE: /run/orbit-keys/session_signing_key
+      # tailscale serve는 호스트에서 127.0.0.1:8000으로 연결한다. 컨테이너 안에서는 브리지 게이트웨이 주소로 보인다.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.28.0.1}
+    volumes:
+      - ${ORBIT_SECRETS_DIR:-/run/orbit}/data_key:/run/orbit-keys/data_key:ro
+      - ${ORBIT_SECRETS_DIR:-/run/orbit}/session_signing_key:/run/orbit-keys/session_signing_key:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    networks: [orbit]
+
+networks:
+  orbit:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+
+volumes:
+  pgdata:
