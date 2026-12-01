@@ -321,7 +321,14 @@ async def build_harness(
         lease_seconds=lease_seconds,
     )
     worker_app = build_worker_app(app_url, deps)
-    settings = Settings(database_url=SecretStr(app_url), env="dev", dev_workspace_id=ws)
+    # 한도 테스트가 아닌 시나리오가 run을 많이 만들어도 막히지 않게 횟수 한도를 높인다(ADR-0044)
+    settings = Settings(
+        database_url=SecretStr(app_url),
+        env="dev",
+        dev_workspace_id=ws,
+        run_max_per_hour=10_000,
+        run_max_active=10_000,
+    )
     api = create_app(settings, clock=clock, ids=ids)
     async with api.router.lifespan_context(api):
         transport = httpx.ASGITransport(app=api)

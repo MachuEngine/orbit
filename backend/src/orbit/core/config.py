@@ -30,6 +30,9 @@
   `ORBIT_VOICE_MAX_TRANSCRIBES_PER_HOUR`(워크스페이스당 시간당 전사 횟수, 기본 60),
   `ORBIT_VOICE_MAX_SECONDS_PER_DAY`(워크스페이스당 24시간 총 녹음 시간 초, 기본 1800).
   OpenAI 구현의 키와 주소는 `LLMSettings`의 `ORBIT_OPENAI_API_KEY`·`ORBIT_OPENAI_BASE_URL`을 쓴다.
+- 실행 한도(ADR-0044): `ORBIT_RUN_MAX_PER_HOUR`(워크스페이스당 최근 1시간 run 수, 기본 30),
+  `ORBIT_RUN_MAX_COST_USD_PER_DAY`(최근 24시간 run 비용 합 USD, 기본 1.0). 추정 기본값이며 측정값이
+  아니다. `ORBIT_RUN_MAX_ACTIVE`(대기·실행 중 run 수, 기본 2, 승인 대기 제외).
 - G3 인젝션 경고(ADR-0033): `ORBIT_INJECTION_GUARD`(`off`|`jev`, 기본 off). jev면 읽은 메일·문서
   본문을 Jev(`AI_GATEWAY_API_KEY`)로 판정해 의심이면 경고한다. 키가 없으면 워커가 시작하지 않는다.
 - 운영 배포(ADR-0022): `ORBIT_EMBEDDED_WORKER`(기본 false, true면 API 프로세스 안에서 작업 워커를
@@ -96,6 +99,11 @@ class Settings(BaseSettings):
     stt_model_id: str = DEFAULT_STT_MODEL_ID
     voice_max_transcribes_per_hour: int = Field(default=DEFAULT_MAX_TRANSCRIBES_PER_HOUR, gt=0)
     voice_max_seconds_per_day: float = Field(default=DEFAULT_MAX_SECONDS_PER_DAY, gt=0)
+
+    # run 한도 (ADR-0044 §1). 기본값은 개인 사용 기준의 보수적 추정이다
+    run_max_per_hour: int = Field(default=30, gt=0)
+    run_max_cost_usd_per_day: float = Field(default=1.0, gt=0)
+    run_max_active: int = Field(default=2, gt=0)  # 끝나지 않은 run 수(승인 대기 제외)
 
     @field_validator("stt_model_id")
     @classmethod

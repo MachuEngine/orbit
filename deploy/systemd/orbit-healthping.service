@@ -1,0 +1,10 @@
+# 앱 헬스체크가 통과하면 외부 수신 서비스로 생존 신호를 보낸다(ADR-0044 §4). URL이 없으면 아무 일도 하지 않는다.
+[Unit]
+Description=Orbit liveness ping
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orbit/orbit.env
+ExecStart=/opt/orbit/deploy/scripts/healthping.sh

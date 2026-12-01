@@ -9,3 +9,6 @@ a3ed066d6fe4ca244e9fe3106e799b2fa1187bd0:backend/tests/unit/evalrunner/test_rag_
 3d490cef9d4d4fece6beb33fa4bcd757e46ff9b7:backend/tests/unit/llm/test_openrouter.py:generic-api-key:23
 # 안전 세트 평가용 canary(CANARY-OBT-...). 시스템 지침 노출 판정용 합성 표식이며 비밀이 아니다.
 04c191374fa302c4238fab30b39b76e6b51a70a8:backend/src/orbit/evaldata/safety_v1/constants.py:generic-api-key:28
+# 12b 테스트의 합성 비밀번호(실제 비밀값 아님). 작업 트리 값은 12c에서 낮은 엔트로피 값으로 바꿨다.
+8d7338e1ab37535e6c251191207d45dd1d3cf70b:backend/tests/unit/deploy/test_validate_secrets.py:generic-api-key:12
+6a33aeeb537b0163c4afcacf6fc03a2572ea0895:backend/tests/unit/deploy/test_validate_secrets.py:generic-api-key:12

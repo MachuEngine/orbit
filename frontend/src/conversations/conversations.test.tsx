@@ -363,6 +363,15 @@ describe("대화가 진행 중일 때 보내기", () => {
     expect(screen.getByLabelText("메시지")).toHaveValue("또 질문");
   });
 
+  it("usage_limit_exceeded 429는 한도 안내를 보이고 입력을 남긴다", async () => {
+    stubViewport(true);
+    stubApi({ runs: () => json({ detail: "usage_limit_exceeded" }, 429) });
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText("메시지"), "안녕{Enter}");
+    expect(await screen.findByText(/사용 한도에 도달했습니다/)).toBeInTheDocument();
+    expect(screen.getByLabelText("메시지")).toHaveValue("안녕");
+  });
+
   it("멱등 키 409는 기존 문구를 유지한다", async () => {
     stubViewport(true);
     stubApi({ runs: () => json({ detail: "idempotency_key_reused" }, 409) });

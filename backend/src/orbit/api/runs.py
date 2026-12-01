@@ -14,6 +14,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
@@ -24,6 +25,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from orbit.api.auth import SESSION_COOKIE, current_workspace
 from orbit.auth.sessions import lookup_session
@@ -54,9 +56,12 @@ from orbit.runflow.repo import (
 from orbit.runflow.summary import approval_summary
 from orbit.runflow.target import public_target
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 Workspace = Annotated[uuid.UUID, Depends(current_workspace)]
 SSE_BATCH = 100
+HOUR_WINDOW = timedelta(hours=1)  # run 한도 창(달력 날짜가 아니라 최근 구간)
+DAY_WINDOW = timedelta(hours=24)
 
 
 class CreateRunBody(BaseModel):
@@ -131,6 +136,45 @@ def _parse_idempotency_key(raw: str | None) -> uuid.UUID | None:
         ) from None
 
 
+async def _enforce_run_limits(
+    s: AsyncSession, ws: uuid.UUID, now: datetime, settings: Settings
+) -> None:
+    """1시간 run 수·24시간 비용 합·미종료 run 수 중 하나가 한도 이상이면 429다.
+
+    끝나지 않은 run은 `queued`·`running`이다. `waiting_approval`은 방치될 수 있어
+    세지 않는다 (ADR-0044 §1).
+
+    워크스페이스 단위 advisory 잠금으로 검사와 run 삽입(같은 트랜잭션)을 직렬화한다. 비용을 모르는
+    run(`cost_usd` NULL)은 0으로 센다.
+    """
+    await s.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"run_limit:{ws}"}
+    )
+    # 활성 run도 1시간 창으로 센다: 죽은 프로세스가 남긴 run이 영구히 막지 않게 한다.
+    hourly, daily_cost, active = (
+        await s.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE created_at > :hour),"
+                " COALESCE(sum(cost_usd) FILTER (WHERE created_at > :day), 0),"
+                " count(*) FILTER (WHERE status IN ('queued', 'running')"
+                " AND created_at > :hour) FROM run"
+                " WHERE workspace_id = :ws AND (created_at > :day"
+                " OR status IN ('queued', 'running'))"
+            ),
+            {"ws": ws, "hour": now - HOUR_WINDOW, "day": now - DAY_WINDOW},
+        )
+    ).one()
+    if (
+        int(hourly) >= settings.run_max_per_hour
+        or float(daily_cost) >= settings.run_max_cost_usd_per_day
+        or int(active) >= settings.run_max_active
+    ):
+        logger.warning(
+            "run 한도 초과: workspace_id=%s runs_1h=%d active=%d", ws, int(hourly), int(active)
+        )
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "usage_limit_exceeded")
+
+
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def post_run(
     body: CreateRunBody,
@@ -172,6 +216,7 @@ async def post_run(
                     "conversation_id": str(prior[1]),
                     "status": str(prior[2]),
                 }
+        await _enforce_run_limits(s, ws, clock.now(), settings)
         conversation_id = body.conversation_id
         if conversation_id is None:
             conversation_id = ids.next()

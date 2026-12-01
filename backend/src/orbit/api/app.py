@@ -20,6 +20,7 @@ from orbit.api.connections import build_connections_router
 from orbit.api.mail_index import build_mail_index_router
 from orbit.api.notifications import build_notifications_router
 from orbit.api.runs import router as runs_router
+from orbit.api.security import install_security
 from orbit.api.startup import ensure_database_ready, ensure_deploy_environment
 from orbit.api.static import install_static
 from orbit.api.voice import build_voice_router
@@ -165,6 +166,7 @@ def create_app(
             await db.dispose()
 
     app = FastAPI(title="Orbit", lifespan=lifespan)
+    install_security(app)
     app.state.settings = resolved
     app.state.clock = resolved_clock
     app.state.ids = resolved_ids

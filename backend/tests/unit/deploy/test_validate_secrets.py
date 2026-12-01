@@ -9,7 +9,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[4] / "deploy" / "scripts" / "validate-secrets.sh"
 GOOD_PG = {
     "POSTGRES_PASSWORD": "pgsuper0synthetic",
-    "ORBIT_OWNER_PASSWORD": "pgowner0synthetic",
+    "ORBIT_OWNER_PASSWORD": "not-a-real-owner",
     "ORBIT_APP_PASSWORD": "pgapp0synthetic",
 }
 GOOD_APP = "ORBIT_DATABASE_URL=postgresql+psycopg://orbit_app:x@postgres:5432/orbit\n"
