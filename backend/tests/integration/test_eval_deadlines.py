@@ -38,7 +38,7 @@ async def test_fixed_workflow_llm_wait_obeys_episode_deadline(
             budget=Budget(max_seconds=0.3),
         )
     result = only(summary)
-    assert kind in seen  # DB 준비 시간이 아니라 의도한 모델 경계에서 대기했다.
+    assert kind in seen, (seen, result.failure_type, result.detail, result.latency_ms, env.databases)  # DB 준비 시간이 아니라 의도한 모델 경계에서 대기했다.
     assert (result.failure_type, result.detail) == ("budget_exceeded", "time")
     assert result.cost_usd is None  # 취소된 진행 중 LLM 호출은 비용 미상이다.
     assert result.llm_calls_by_kind is not None and result.llm_calls_by_kind[kind] == 1
