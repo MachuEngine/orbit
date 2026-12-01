@@ -221,7 +221,7 @@ async def test_episode_deadline_covers_initial_awaits(
         ix,
         "rewrite_retrieve_once",
         [{"text": '{"query":"견적"}'}, {"text": "끝"}],
-        budget=Budget(max_seconds=0.3),
+        budget=Budget(max_seconds=2.0),  # 느린 CI 러너에서 DB 준비가 0.3초를 넘겼다
     )
     row = only(summary)
     assert entered and row.failure_type == "budget_exceeded"

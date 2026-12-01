@@ -35,7 +35,7 @@ async def test_fixed_workflow_llm_wait_obeys_episode_deadline(
             [t],
             {t.task_id: script},
             sut=lambda: create_sut("runflow_v0", pattern="fixed_workflow"),
-            budget=Budget(max_seconds=0.3),
+            budget=Budget(max_seconds=2.0),  # 느린 CI 러너에서 DB 준비가 0.3초를 넘겼다
         )
     result = only(summary)
     # DB 준비 시간이 아니라 의도한 모델 경계에서 대기했다.
