@@ -1,6 +1,7 @@
 # 매일 DB 백업(암호화 후 Cloud Storage 업로드). 비밀값 유닛과 Docker가 있어야 실행한다.
 [Unit]
 Description=Orbit DB backup
+OnFailure=orbit-backup-fail.service
 Wants=network-online.target
 Requires=orbit-secrets.service docker.service
 After=network-online.target orbit-secrets.service docker.service

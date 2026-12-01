@@ -9,6 +9,7 @@
   재개 가능 여부는 LangGraph가 아니라 Orbit의 `run`·`approval` 상태로 판단한다(ADR-0003 조건 4).
 """
 
+import logging
 import uuid
 from typing import Any, Literal
 
@@ -24,6 +25,9 @@ from orbit.runflow.jobs import RESUME_RUN
 from orbit.runflow.nodes import RunNodes
 from orbit.runflow.repo import latest_approval_for_run, lock_run
 from orbit.runflow.state import RunState, validate_state
+from orbit.runflow.usage import RunUsage, add_run_usage, log_run_end, with_usage
+
+logger = logging.getLogger(__name__)
 
 MAX_ADVANCE_ROUNDS = 6
 Outcome = Literal["missing", "terminal", "waiting", "advanced"]
@@ -60,6 +64,18 @@ async def advance_run(deps: RunDeps, workspace_id: uuid.UUID, run_id: uuid.UUID)
     if run.status == "waiting_approval" and not await _approval_decided(deps, workspace_id, run_id):
         return "waiting"
 
+    usage = (
+        RunUsage()
+    )  # 이 구간의 LLM·가드 비용. 끝나면(실패·취소 포함) run 행에 더한다 (ADR-0044 §2)
+    run_deps = with_usage(deps, usage)
+    try:
+        await _drive(run_deps, workspace_id, run_id)
+    finally:
+        await _record_usage(deps, workspace_id, run_id, usage)
+    return "advanced"
+
+
+async def _drive(deps: RunDeps, workspace_id: uuid.UUID, run_id: uuid.UUID) -> None:
     config = {
         "configurable": {"thread_id": str(run_id)},
         "recursion_limit": deps.max_steps * 3 + 10,
@@ -90,7 +106,24 @@ async def advance_run(deps: RunDeps, workspace_id: uuid.UUID, run_id: uuid.UUID)
                 await graph.ainvoke(None, config, durability="sync")
             else:
                 break
-    return "advanced"
+
+
+async def _record_usage(
+    deps: RunDeps, workspace_id: uuid.UUID, run_id: uuid.UUID, usage: RunUsage
+) -> None:
+    """비용 기록·종료 로그가 실패해도 run 처리 결과를 바꾸지 않는다(종류만 로그에 남긴다)."""
+    totals = usage.totals()
+    try:
+        await add_run_usage(deps.db, workspace_id, run_id, totals)
+        await log_run_end(
+            deps.db,
+            workspace_id,
+            run_id,
+            cost_incomplete=totals.cost_incomplete,
+            now=deps.clock.now(),
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("run 비용 기록 실패: run_id=%s kind=%s", run_id, type(exc).__name__)
 
 
 async def _approval_decided(deps: RunDeps, workspace_id: uuid.UUID, run_id: uuid.UUID) -> bool:

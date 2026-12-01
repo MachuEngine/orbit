@@ -28,6 +28,8 @@ import { useStickToBottom } from "./useStickToBottom";
 import "./chat.css";
 
 const BUSY_TEXT = "이 대화에서 아직 진행 중인 작업이 있습니다. 끝난 뒤 다시 보내 주세요.";
+const LIMIT_TEXT =
+  "사용 한도에 도달했습니다. 진행 중인 작업이 끝나거나 시간이 지나면 다시 쓸 수 있습니다.";
 const KEY_REUSED_TEXT = "같은 요청을 다시 보내지 못했습니다. 새로 보내 주세요.";
 
 function loadFailureText(error: unknown): string {
@@ -64,7 +66,7 @@ export function ChatScreen({
   const [autoRead, setAutoRead] = useAutoRead();
   const voiceAsked = useRef(false); // 전사 결과가 입력창에 들어간 뒤 아직 보내지 않았다
   const autoReadRunId = useRef<string | null>(null);
-  const [sendConflict, setSendConflict] = useState<"busy" | "key_reused" | null>(null);
+  const [sendConflict, setSendConflict] = useState<"busy" | "key_reused" | "limit" | null>(null);
 
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -125,7 +127,10 @@ export function ChatScreen({
           key,
         );
       } catch (error) {
-        if (isApiError(error) && error.kind === "conflict") {
+        if (isApiError(error) && error.detail === "usage_limit_exceeded") {
+          // 서버가 한도 때문에 접수하지 않았다. 같은 키로 다시 보내도 되므로 키는 남긴다.
+          setSendConflict("limit");
+        } else if (isApiError(error) && error.kind === "conflict") {
           if (error.detail === "conversation_busy") {
             // 서버는 이 요청을 접수하지 않았다. 같은 키로 다시 보내도 되므로 키는 남긴다.
             setSendConflict("busy");
@@ -383,6 +388,7 @@ export function ChatScreen({
               {...(loading ? { blockedHint: "대화를 불러오는 중입니다." } : {})}
               {...(sendConflict === "busy" ? { failureText: BUSY_TEXT } : {})}
               {...(sendConflict === "key_reused" ? { failureText: KEY_REUSED_TEXT } : {})}
+              {...(sendConflict === "limit" ? { failureText: LIMIT_TEXT } : {})}
             />
           </div>
         </footer>

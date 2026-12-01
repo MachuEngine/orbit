@@ -84,17 +84,21 @@ gcloud storage buckets add-iam-policy-binding gs://$BUCKET --member=serviceAccou
 ## 6. 부팅 때 자동 시작과 백업 타이머 (systemd)
 `deploy/systemd/`에 예시 유닛이 있다. 재부팅하면 `/run/orbit`이 사라지므로, 부팅 때 복호화가 먼저 끝나야 컨테이너가 시작한다.
 - `orbit-secrets.service`: 부팅 때 `decrypt-secrets.sh` 실행(oneshot, 10초 간격 최대 5번 재시도, `Restart=on-failure`는 systemd 244 이상). 실패하면 풀어 둔 파일을 지운다(`ExecStopPost`). `docker.service.d/orbit-secrets.conf`가 Docker를 이 유닛에 `Requires`·`After`로 묶어, 복호화·검증이 끝내 실패하면 Docker와 앱이 시작하지 않는다.
-- `orbit-backup.service` + `.timer`: 매일 03:00 UTC에 `backup.sh`. `network-online.target`, 비밀값 유닛, Docker에 의존한다. 실패 알림(`OnFailure`)은 두지 않으므로 가끔 확인한다.
+- `orbit-backup.service` + `.timer`: 매일 03:00 UTC에 `backup.sh`. `network-online.target`, 비밀값 유닛, Docker에 의존한다. 실패하면 `OnFailure=`로 `orbit-backup-fail.service`가 `healthping.sh fail`을 실행해 실패 신호를 보낸다(아래 생존 신호 참고).
+- `orbit-healthping.service` + `.timer`: 5분마다 `healthping.sh`가 `127.0.0.1:8000/api/healthz`를 확인한다. 200이면 `ORBIT_HEALTHPING_URL`로, 아니면 `<URL>/fail`로 GET을 보낸다(healthchecks.io 형식, ADR-0044 §4). URL이 없으면 아무 일도 하지 않는다.
 
 설치(root):
 ```bash
 sudo install -m 0600 deploy/systemd/orbit.env.example /etc/orbit/orbit.env   # 값을 실제 위치로 고친다
-sudo cp deploy/systemd/orbit-secrets.service deploy/systemd/orbit-backup.service deploy/systemd/orbit-backup.timer /etc/systemd/system/
+sudo cp deploy/systemd/orbit-secrets.service deploy/systemd/orbit-backup.service deploy/systemd/orbit-backup.timer \
+  deploy/systemd/orbit-backup-fail.service deploy/systemd/orbit-healthping.service deploy/systemd/orbit-healthping.timer /etc/systemd/system/
 sudo mkdir -p /etc/systemd/system/docker.service.d
 sudo cp deploy/systemd/docker.service.d/orbit-secrets.conf /etc/systemd/system/docker.service.d/
 sudo systemctl daemon-reload
-sudo systemctl enable --now orbit-secrets.service orbit-backup.timer
+sudo systemctl enable --now orbit-secrets.service orbit-backup.timer orbit-healthping.timer
 ```
+
+생존 신호: 수신 서비스(예: healthchecks.io)에서 체크를 만들고(주기 5분, 유예 10분 안팎) ping URL을 `/etc/orbit/orbit.env`의 `ORBIT_HEALTHPING_URL`에 넣는다. URL에 토큰이 있으므로 비밀로 다루고, 스크립트는 URL을 로그에 남기지 않는다. 신호가 끊기면 수신 서비스가 알린다. 백업 실패 신호는 같은 URL로 가므로 다음 5분 주기 신호가 상태를 되돌리지만, 알림은 `/fail`을 받은 시점에 이미 나간다.
 저장소 경로는 `/opt/orbit`을 가정한다(다르면 유닛의 경로를 고친다). 첫 배포(`deploy.sh`)로 컨테이너를 만든 뒤에는 `restart: unless-stopped`가 재부팅 후 앱을 다시 올린다.
 cron을 쓰려면 `0 3 * * * cd /opt/orbit && set -a && . /etc/orbit/orbit.env && deploy/scripts/backup.sh` 형태로 같은 환경 변수를 준다.
 

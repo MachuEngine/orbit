@@ -1,0 +1,8 @@
+# orbit-backup.service가 실패하면 실패 신호를 보낸다(OnFailure). ORBIT_HEALTHPING_URL이 없으면 아무 일도 하지 않는다.
+[Unit]
+Description=Orbit backup failure signal
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/orbit/orbit.env
+ExecStart=/opt/orbit/deploy/scripts/healthping.sh fail
