@@ -187,6 +187,7 @@ Google Drive·Docs Connector 계약과 Sim·Google 구현, 계약 테스트, 읽
 - 배포 설계: ADR-0022(GCP e2-micro VM + Docker Compose + Cloud KMS, `실험 중`).
 - 12a. 중단했던 브랜치 `stage-12/demo-deploy` 복구: 내장 워커, 정적 프론트 서빙, Dockerfile, 시작 시 안전 점검(역할 격리·리비전·dev 차단), 접근 로그 쿼리 가리기를 main 위로 옮긴다. 이전 검토 지적 5건(워커 실패 종료 경로 테스트, `//api` 판정, 정적 catch-all 메서드, 종료 지연, 통합 테스트 실행)을 고치고 Render 전용 점검을 `ORBIT_DEPLOYED`로 바꾼다.
 - 12b. Compose·Tailscale·KMS 복호화·마이그레이션·백업과 복구 스크립트, Kiwi 경량 설정(토큰화 결과를 기본 설정과 비교한 뒤 적용). 이전 측정: 최대 메모리 641MiB(Kiwi 기본 설정). `orbit_app`에 `alembic_version` 읽기 권한을 주는 마이그레이션도 넣는다(지금은 통합 테스트만 권한을 주므로 이대로 prod를 띄우면 시작 점검이 거부한다).
+  - 진행(2026-12-01): `deploy/`에 Compose, systemd 유닛, KMS 복호화·검증·배포·백업·복구 스크립트를 두고 마이그레이션 0014를 추가했다. Kiwi는 기본 설정을 유지한다(경량 설정이 합성 메일 98건의 토큰을 바꿈). 실제 KMS·GCS·Tailscale·systemd 동작은 12d에서 확인한다.
 - 12c. 사용자별 실행 한도, 오류·비용 로그, 헬스체크 알림, 보안 헤더.
 - 12d. 로컬 리허설(메모리 1GB 제한), GCP 배포, 실계정 계약 테스트(6E)와 수동 확인, 1주 관찰 후 ADR-0022 채택 여부 결정.
 - 결정(2026-11-25 개발자): 개발자의 실제 Google 계정을 쓴다(테스트 전용 계정을 만들지 않는다). 실제 메일·문서 본문을 LLM·Jev 제공자로 보내는 것을 허용한다. 생성 모델 `openai/gpt-6-luna`는 OpenAI 직접 호출 대신 OpenRouter로 부른다. 도메인 없이 Tailscale로 접속한다(ADR-0022 §4).

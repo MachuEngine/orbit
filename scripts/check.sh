@@ -47,6 +47,25 @@ check_backend() {
   run_backend "pytest" pytest
 }
 
+# ── 배포 스크립트 ─────────────────────────────────────
+# bash -n으로 문법만 확인한다. shellcheck가 있으면 함께 돌린다(없으면 건너뛴다).
+check_deploy_scripts() {
+  section "배포 스크립트"
+  if [ ! -d deploy/scripts ]; then
+    ok "deploy/scripts/ 없음, 건너뛴다"
+    return
+  fi
+  local f
+  for f in deploy/scripts/*.sh; do
+    if bash -n "$f"; then ok "bash -n $f"; else fail "bash -n $f"; fi
+  done
+  if command -v shellcheck >/dev/null 2>&1; then
+    if shellcheck deploy/scripts/*.sh; then ok "shellcheck"; else fail "shellcheck"; fi
+  else
+    echo "  [안내] shellcheck가 없어 건너뛴다."
+  fi
+}
+
 # ── 프론트엔드 ────────────────────────────────────────
 check_frontend() {
   section "프론트엔드"
@@ -110,6 +129,7 @@ check_desktop() {
 }
 
 check_backend
+check_deploy_scripts
 check_frontend
 check_desktop
 

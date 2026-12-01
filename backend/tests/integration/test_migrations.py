@@ -49,6 +49,19 @@ def _procrastinate_leftovers(owner_url: str) -> int:
         engine.dispose()
 
 
+def _app_can_read_alembic_version(owner_url: str) -> bool:
+    engine = create_engine(owner_url)
+    try:
+        with engine.connect() as conn:
+            return bool(
+                conn.execute(
+                    text("SELECT has_table_privilege('orbit_app', 'alembic_version', 'SELECT')")
+                ).scalar_one()
+            )
+    finally:
+        engine.dispose()
+
+
 def _due_function_exists(owner_url: str) -> bool:
     engine = create_engine(owner_url)
     try:
@@ -117,11 +130,13 @@ def test_upgrade_downgrade_upgrade(owner_url: str) -> None:
         assert _tables(owner_url) == set()
         assert not _due_function_exists(owner_url)
         assert _procrastinate_leftovers(owner_url) == 0
+        assert not _app_can_read_alembic_version(owner_url)  # 0014 downgrade가 회수한다
 
         command.upgrade(cfg, "head")
         assert _tables(owner_url) == expected
         assert _due_function_exists(owner_url)
         assert _procrastinate_leftovers(owner_url) > 0
+        assert _app_can_read_alembic_version(owner_url)  # 0014가 앱 역할에 읽기 권한을 준다
 
         engine = create_engine(owner_url)
         try:
