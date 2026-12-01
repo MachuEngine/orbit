@@ -35,6 +35,7 @@ echo "[2/6] 패키지: git, openssl, Docker Engine, Tailscale"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg git openssl
+# shellcheck source=/dev/null
 codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
 install -m 0755 -d /etc/apt/keyrings
 if [[ ! -f /etc/apt/sources.list.d/docker.list ]]; then
