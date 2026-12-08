@@ -9,9 +9,12 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from sqlalchemy import text
+from prometheus_client import REGISTRY
+from sqlalchemy import create_engine, text
 
-from integration.runflow_support import DAY, Harness
+from integration.runflow_support import ACCOUNT, DAY, FlakyCalendar, Harness, StubResolver
+from orbit.connectors.contracts import ConnectorError
+from orbit.runflow.usage import log_run_end
 
 Make = Callable[..., Awaitable[Harness]]
 MOVE = {
@@ -59,6 +62,201 @@ async def _usage(h: Harness, run_id: uuid.UUID) -> tuple[Decimal | None, int | N
             )
         ).one()
     return row[0], row[1], row[2]
+
+
+def _runs_total(status: str) -> float:
+    return REGISTRY.get_sample_value("orbit_runs_total", {"status": status}) or 0.0
+
+
+def _tool_calls(tool: str, outcome: str) -> float:
+    labels = {"tool": tool, "outcome": outcome}
+    return REGISTRY.get_sample_value("orbit_tool_calls_total", labels) or 0.0
+
+
+async def test_efficiency_counts_only_executed_calls_and_matches_metrics(
+    make_harness: Make, caplog: pytest.LogCaptureFixture
+) -> None:
+    script = [
+        {
+            "text": None,
+            "tool_calls": [
+                {"name": "list_events", "arguments": DAY},
+                {"name": "list_events", "arguments": dict(reversed(DAY.items()))},  # 반복
+                {"name": "no_such_tool", "arguments": {}},  # 정책 거절: 세지 않는다
+            ],
+        },
+        {"text": "끝", "tool_calls": []},
+    ]
+    h = await make_harness(script)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    calls, dups = _tool_calls("list_events", "ok"), _dups("list_events")
+    ended = _runs_total("succeeded")
+    run_id = await h.start("일정")
+    await h.work()
+    assert await h.status(run_id) == "succeeded"
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "tool_calls=2 tool_errors=0 duplicate_calls=1" in line
+    assert _tool_calls("list_events", "ok") == calls + 2
+    assert _dups("list_events") == dups + 1
+    assert _runs_total("succeeded") == ended + 1
+
+
+async def test_hash_mismatch_is_not_counted_as_executed_call(
+    make_harness: Make, owner_url: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    h = await make_harness(PRICED)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    run_id = await h.start("점심을 2시로 옮겨줘")
+    await h.work()
+    approval_id = await h.approval_id(run_id)
+    engine = create_engine(owner_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("SELECT set_config('app.workspace_id', :ws, true)"), {"ws": str(h.ws)}
+            )
+            conn.execute(
+                text(
+                    "UPDATE tool_call SET args = jsonb_set(args, '{event_id}', '\"evalice001\"')"
+                    " WHERE run_id = :r"
+                ),
+                {"r": run_id},
+            )
+    finally:
+        engine.dispose()
+    writes = _tool_calls("update_event_time", "error") + _tool_calls("update_event_time", "ok")
+    assert (await h.decide(approval_id, "approve")).status_code == 200
+    await h.work()
+    assert await h.status(run_id) == "failed"
+    assert (
+        _tool_calls("update_event_time", "error") + _tool_calls("update_event_time", "ok") == writes
+    )
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "tool_calls=1 tool_errors=0" in line  # list_events만 센다
+
+
+async def test_expired_approval_is_not_counted_as_executed_call(
+    make_harness: Make, caplog: pytest.LogCaptureFixture
+) -> None:
+    h = await make_harness(PRICED)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    run_id = await h.start("점심을 2시로 옮겨줘")
+    await h.work()
+    approval_id = await h.approval_id(run_id)
+    writes = _tool_calls("update_event_time", "error") + _tool_calls("update_event_time", "ok")
+    assert (await h.decide(approval_id, "approve")).status_code == 200
+    h.clock.advance(timedelta(minutes=16))  # 승인 뒤 실행 전에 만료 시각이 지났다
+    await h.work()
+    assert await h.status(run_id) == "succeeded"  # 모델이 실패 결과를 받고 답한다
+    assert h.write_calls() == []  # 외부 호출을 시도하지 않았다
+    assert (
+        _tool_calls("update_event_time", "error") + _tool_calls("update_event_time", "ok") == writes
+    )
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "tool_calls=1 tool_errors=0" in line  # list_events만 센다
+
+
+class _FailingUpdateCalendar(FlakyCalendar):
+    async def update_event(self, *args: Any, **kwargs: Any) -> Any:
+        raise ConnectorError("합성 오류", reason="synthetic")
+
+
+async def test_failed_external_attempt_is_counted_as_executed_call(
+    make_harness: Make, caplog: pytest.LogCaptureFixture
+) -> None:
+    h = await make_harness(PRICED)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    run_id = await h.start("점심을 2시로 옮겨줘")
+    await h.work()
+    approval_id = await h.approval_id(run_id)
+    h.deps.resolver = StubResolver(
+        _FailingUpdateCalendar(h.conns.calendar[ACCOUNT]), h.conns.mail[ACCOUNT]
+    )
+    errors = _tool_calls("update_event_time", "error")
+    assert (await h.decide(approval_id, "approve")).status_code == 200
+    await h.work()
+    assert _tool_calls("update_event_time", "error") == errors + 1
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "tool_calls=2 " in line  # list_events + 시도한 쓰기 1회
+
+
+async def test_duplicate_metric_matches_end_log_per_tool(
+    make_harness: Make, caplog: pytest.LogCaptureFixture
+) -> None:
+    other = {"start": "2026-11-13T00:00:00+09:00", "end": "2026-11-14T00:00:00+09:00"}
+    script = [
+        {
+            "text": None,
+            "tool_calls": [
+                {"name": "list_events", "arguments": DAY},
+                {"name": "list_events", "arguments": dict(reversed(DAY.items()))},
+                {"name": "list_events", "arguments": other},
+                {"name": "search_mail", "arguments": {"query": "a"}},
+                {"name": "search_mail", "arguments": {"query": "a"}},
+                {"name": "search_mail", "arguments": {"query": "a"}},
+            ],
+        },
+        {"text": "끝", "tool_calls": []},
+    ]
+    h = await make_harness(script)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    events, mail = _dups("list_events"), _dups("search_mail")
+    run_id = await h.start("일정")
+    await h.work()
+    assert await h.status(run_id) == "succeeded"
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "duplicate_calls=3" in line
+    assert _dups("list_events") == events + 1
+    assert _dups("search_mail") == mail + 2
+
+
+async def test_invalid_read_arguments_are_not_counted_as_executed_call(
+    make_harness: Make, caplog: pytest.LogCaptureFixture
+) -> None:
+    script = [
+        {
+            "text": None,
+            "tool_calls": [
+                {"name": "list_events", "arguments": DAY},
+                {"name": "list_events", "arguments": {"bogus": 1}},  # 입력 검증 오류: 세지 않는다
+            ],
+        },
+        {"text": "끝", "tool_calls": []},
+    ]
+    h = await make_harness(script)
+    caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    ok, err = _tool_calls("list_events", "ok"), _tool_calls("list_events", "error")
+    run_id = await h.start("일정")
+    await h.work()
+    assert await h.status(run_id) == "succeeded"
+    line = next(r.getMessage() for r in caplog.records if "run 종료" in r.getMessage())
+    assert "tool_calls=1 tool_errors=0" in line
+    assert _tool_calls("list_events", "ok") == ok + 1
+    assert _tool_calls("list_events", "error") == err
+
+
+async def test_log_run_end_twice_counts_duplicates_once(make_harness: Make) -> None:
+    script = [
+        {
+            "text": None,
+            "tool_calls": [
+                {"name": "list_events", "arguments": DAY},
+                {"name": "list_events", "arguments": DAY},
+            ],
+        },
+        {"text": "끝", "tool_calls": []},
+    ]
+    h = await make_harness(script)
+    dups = _dups("list_events")
+    run_id = await h.start("일정")
+    await h.work()
+    assert _dups("list_events") == dups + 1
+    await log_run_end(h.db, h.ws, run_id, cost_incomplete=False, now=h.clock.now())
+    assert _dups("list_events") == dups + 1
+
+
+def _dups(tool: str) -> float:
+    return REGISTRY.get_sample_value("orbit_tool_duplicate_calls_total", {"tool": tool}) or 0.0
 
 
 async def test_hourly_count_limit_returns_429_then_recovers(make_harness: Make) -> None:
@@ -128,6 +326,7 @@ async def test_run_cost_and_tokens_sum_across_approval_segments(
 ) -> None:
     h = await make_harness(PRICED)
     caplog.set_level(logging.INFO, logger="orbit.runflow.usage")
+    ended = _runs_total("succeeded")
     run_id = await h.start("점심을 2시로 옮겨줘")
     await h.work()
     assert await h.status(run_id) == "waiting_approval"
@@ -143,6 +342,7 @@ async def test_run_cost_and_tokens_sum_across_approval_segments(
 
     lines = [r.getMessage() for r in caplog.records if "run 종료" in r.getMessage()]
     assert len(lines) == 1
+    assert _runs_total("succeeded") == ended + 1
     line = lines[0]
     for part in (
         f"run_id={run_id}",
@@ -154,6 +354,9 @@ async def test_run_cost_and_tokens_sum_across_approval_segments(
         "cost_usd=0.875",
         "cost_incomplete=false",
         "duration_s=",
+        "tool_calls=1 ",  # 읽기 한 번. 거절된 쓰기는 실행하지 않아 세지 않는다
+        "tool_errors=0 ",
+        "duplicate_calls=0",
     ):
         assert part in line
     assert "점심" not in line  # 본문·프롬프트는 로그에 없다

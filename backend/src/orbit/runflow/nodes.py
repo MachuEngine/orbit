@@ -22,6 +22,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+import time
 import unicodedata
 import uuid
 from datetime import UTC, datetime
@@ -31,10 +32,16 @@ from langgraph.types import interrupt
 from pydantic import Field, TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from orbit.actions.executor import ApprovalRejected, ApprovalView, execute_approved
+from orbit.actions.executor import (
+    ApprovalRejected,
+    ApprovalView,
+    _attempted,
+    execute_approved,
+)
 from orbit.actions.hashing import args_hash, canonical_args
 from orbit.actions.models import WriteAction
 from orbit.actions.provenance import classify_emails
+from orbit.actions.store import FAILED
 from orbit.assistant.envelope import boundary_for
 from orbit.assistant.tools import (
     CALENDAR_TOOLS,
@@ -71,6 +78,7 @@ from orbit.runflow.eval_variants import with_facts_prompt
 from orbit.runflow.guards import mask_tool_result, scan_tool_result
 from orbit.runflow.index_tool import SEARCH_INDEXED_MAIL, IndexedMailSearch
 from orbit.runflow.jobs import EXPIRE_APPROVALS, defer_at
+from orbit.runflow.metrics import KNOWN_TOOLS, TOOL_CALLS, TOOL_SECONDS, tool_label
 from orbit.runflow.patterns import PatternDriver
 from orbit.runflow.prompt import build_system_prompt
 from orbit.runflow.rag import INITIAL_STEP, initial_call_id
@@ -305,14 +313,21 @@ class RunNodes:
         handles: dict[str, Any] | None = None,
         orbit_tool_call_id_: uuid.UUID | None = None,
         injection_suspect: bool = False,
-    ) -> None:
-        """도구 결과 행을 저장한다. 같은 (step, 호출 ID)가 이미 있으면 건너뛴다."""
+        executed: bool = False,
+    ) -> bool:
+        """도구 결과 행을 저장한다. 같은 (step, 호출 ID)가 이미 있으면 건너뛴다.
+
+        새로 저장했으면 True.
+
+        `executed`는 도구가 실제로 실행된 결과(읽기·로컬·승인 뒤 쓰기)일 때만 켠다. 정책 거절과
+        입력 검증 오류는 켜지 않는다. 종료 로그와 도구 지표가 이 표시로 같은 집합을 센다(ADR-0046).
+        """
         async with self._d.db.workspace_session(ws) as s:
             if await lock_run(s, ws, run_id) is None:
-                return
+                return False
             rows = await list_messages(s, workspace_id=ws, run_id=run_id)
             if llm_call_id in Transcript(tuple(rows)).tool_results(step):
-                return
+                return False
             # `response.provider_items`(추론 항목 등)는 그래프 상태·DB에 저장하지 않는다(결정:
             # 프롬프트 파생 내용을 저장소에 늘리지 않는다). 그래서 워커 경로는 이 항목을 버리고,
             # 다음 단계 요청에도 되돌려 보내지 않는다(docs/pilot/README.md 한계). 예외: 평가 전용
@@ -328,6 +343,8 @@ class RunNodes:
                 content["handles"] = handles
             if orbit_tool_call_id_ is not None:
                 content["orbit_tool_call_id"] = str(orbit_tool_call_id_)
+            if executed:
+                content["executed"] = True
             if injection_suspect:  # G3 경고. 불리언만 둔다(본문·문구 원문은 저장하지 않는다)
                 content["injection_suspect"] = True
             await append_message(
@@ -338,6 +355,7 @@ class RunNodes:
                 content=content,
                 clock=self._d.clock,
             )
+            return True
 
     # ------------------------------------------------------------ agent
 
@@ -641,6 +659,8 @@ class RunNodes:
                     ws, run_id, step, llm_id, name, {"error": "unknown_tool"}, is_error=True
                 )
                 continue
+            tool = tool_label(name, KNOWN_TOOLS)
+            started = time.perf_counter()
             if name == CONVERSATION_CONTEXT:
                 outcome = _context_outcome(call.get("arguments"), transcript.prior)
             elif name == CREATE_REMINDER:
@@ -661,6 +681,10 @@ class RunNodes:
                     # 제공자 ID가 든 구조화된 답은 메모리로만 넘긴다. 모델과 저장소에는
                     # `{"status": "submitted"}`만 간다(ADR-0023 §6, ADR-0006).
                     self._d.answer_sink(outcome.structured)
+            elapsed = time.perf_counter() - started
+            # 오류인데 커넥터 오류가 아니면 외부 호출 전에 막힌 것(입력 검증·핸들·리마인더 인자·연결
+            # 없음)이라 실행으로 세지 않는다. 커넥터 오류는 호출을 시도한 결과다(ADR-0046 §3).
+            ran = not outcome.is_error or outcome.connector_error is not None
             if outcome.connector_error is not None:
                 # 결과 저장보다 먼저 남긴다. 저장 직후 중단돼도 재실행이 알림을 다시 만들지 않으면서
                 # 빠뜨리지도 않는다.
@@ -685,7 +709,7 @@ class RunNodes:
                     suspect = await scan_tool_result(
                         name, outcome.content, guard, self._d.guard_log
                     )
-            await self._store_tool_result(
+            stored = await self._store_tool_result(
                 ws,
                 run_id,
                 step,
@@ -695,7 +719,11 @@ class RunNodes:
                 is_error=outcome.is_error,
                 handles=tools.workset.export(),
                 injection_suspect=suspect,
+                executed=ran,
             )
+            if stored and ran:  # 저장이 실제로 된 호출만 센다(재실행·중복 저장은 세지 않는다)
+                TOOL_SECONDS.labels(tool).observe(elapsed)
+                TOOL_CALLS.labels(tool, "error" if outcome.is_error else "ok").inc()
         if first_write is None:
             return None
         call = calls[first_write]
@@ -913,7 +941,15 @@ class RunNodes:
         llm_id = _llm_call_id(Transcript(tuple(rows)), step, tool_call_id, run_id)
         if approval.status in ("rejected", "expired"):
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, approval.status, None
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                approval.status,
+                None,
+                executed=False,
             )
             return again
 
@@ -930,7 +966,15 @@ class RunNodes:
         digest = args_hash(action)
         if digest != approval.args_hash or digest != tool_call.args_hash:
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "failed", "hash_mismatch"
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "failed",
+                "hash_mismatch",
+                executed=False,
             )
             return await self._fail(ws, run_id, "hash_mismatch")
 
@@ -958,18 +1002,43 @@ class RunNodes:
         except ApprovalRejected as exc:
             if exc.reason == "hash_mismatch":
                 await self._finish_call(
-                    ws, run_id, step, llm_id, tool_call, approval.id, "failed", "hash_mismatch"
+                    ws,
+                    run_id,
+                    step,
+                    llm_id,
+                    tool_call,
+                    approval.id,
+                    "failed",
+                    "hash_mismatch",
+                    executed=False,
                 )
                 return await self._fail(ws, run_id, "hash_mismatch")
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "expired", None
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "expired",
+                None,
+                executed=False,
             )
             return again
         if record.status in ("pending", "unknown"):
             # 다른 실행자가 소유 중이거나 대조를 끝내지 못했다. 재호출하지 않고 작업을 재시도한다.
             raise ExecutionNotSettled(f"execution {record.id} 상태: {record.status}")
         await self._finish_call(
-            ws, run_id, step, llm_id, tool_call, approval.id, record.status, record.error_kind
+            ws,
+            run_id,
+            step,
+            llm_id,
+            tool_call,
+            approval.id,
+            record.status,
+            record.error_kind,
+            # 시도 표식 없이 FAILED로 끝났으면(만료·미승인) 외부 호출을 하지 않았다
+            executed=not (record.status == FAILED and not _attempted(record.external_ref, action)),
         )
         return again
 
@@ -995,7 +1064,15 @@ class RunNodes:
         digest = reminder_hash(reminder_args(*parsed))
         if digest != approval.args_hash or digest != tool_call.args_hash:
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "failed", "hash_mismatch"
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "failed",
+                "hash_mismatch",
+                executed=False,
             )
             return await self._fail(ws, run_id, "hash_mismatch")
         tool = ReminderTool(self._d.db, self._d.clock, self._d.tz)
@@ -1006,7 +1083,15 @@ class RunNodes:
             not already and self._d.clock.now() >= approval.expires_at
         ):  # executor.py와 같은 만료 판정
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "expired", None
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "expired",
+                None,
+                executed=False,
             )
             return again
         outcome = await tool.execute(
@@ -1019,11 +1104,27 @@ class RunNodes:
         if outcome.is_error:
             kind = str(json.loads(outcome.content).get("error", "failed"))
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "failed", kind
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "failed",
+                kind,
+                executed=True,
             )
         else:
             await self._finish_call(
-                ws, run_id, step, llm_id, tool_call, approval.id, "succeeded", None
+                ws,
+                run_id,
+                step,
+                llm_id,
+                tool_call,
+                approval.id,
+                "succeeded",
+                None,
+                executed=True,
             )
         return again
 
@@ -1037,12 +1138,18 @@ class RunNodes:
         approval_id: uuid.UUID,
         status: str,
         error_kind: str | None,
+        *,
+        executed: bool,
     ) -> None:
-        """쓰기 호출의 도구 결과와 `execution_result` 이벤트를 남긴다(둘 다 멱등)."""
+        """쓰기 호출의 도구 결과와 `execution_result` 이벤트를 남긴다(둘 다 멱등).
+
+        `executed`는 외부 호출(또는 로컬 쓰기)을 실제로 시도했을 때만 True다. 거절·만료와 인자 해시
+        불일치처럼 호출 전에 막힌 경로는 False라서 도구 지표와 종료 로그에 세지 않는다.
+        """
         result: dict[str, Any] = {"status": status}
         if error_kind is not None:
             result["error_kind"] = error_kind
-        await self._store_tool_result(
+        stored = await self._store_tool_result(
             ws,
             run_id,
             step,
@@ -1051,7 +1158,11 @@ class RunNodes:
             result,
             is_error=status not in ("succeeded",),
             orbit_tool_call_id_=tool_call.id,
+            executed=executed,
         )
+        if stored and executed:
+            tool = tool_label(tool_call.tool_name, KNOWN_TOOLS)
+            TOOL_CALLS.labels(tool, "ok" if status == "succeeded" else "error").inc()
         async with self._d.db.workspace_session(ws) as s:
             if await lock_run(s, ws, run_id) is not None:
                 payload: dict[str, Any] = {"approval_id": str(approval_id), "status": status}

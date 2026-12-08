@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["orbit-vm.example-tailnet.ts.net"],
+    "labels": { "env": "prod" }
+  }
+]

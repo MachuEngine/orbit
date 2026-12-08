@@ -92,3 +92,15 @@ run이 끝나지 않은 채 남으면(프로세스 중단 등) 그 run은 생성
 ## 11. 1주 관찰 (12d)
 - 매일: healthchecks 상태, `journalctl -u orbit-backup` 성공, run 종료 로그의 `cost_usd` 합.
 - 1주 뒤: 메모리(`free -m`, 스왑 사용량), OpenRouter 청구액과 run 비용 기록 대조, GCP 청구 SKU(외부 IPv4·KMS) 확인 → ADR-0022 채택 여부와 run 한도 조정을 결정한다.
+
+## 12. 지표 보기 (Mac, ADR-0046)
+
+앱은 `GET /metrics`로 본문 없는 지표만 노출한다. 수집·저장·화면은 VM이 아니라 Mac의 Docker Compose가 맡는다. Mac이 꺼진 동안은 지표에 빈 구간이 생기고, 상시 경보는 계속 healthchecks.io가 맡는다.
+
+1. Mac이 tailnet에 연결돼 있어야 한다(Tailscale 실행).
+2. `cd deploy/observability`
+3. `cp targets.example.json targets.json` 후 호스트를 실제 `orbit-vm.<tailnet>.ts.net`으로 고친다. `cp .env.example .env` 후 Grafana 관리자 비밀번호를 정한다. 두 파일은 git에서 제외돼 있다.
+4. `test -f targets.json && docker compose up -d` 후(파일이 없으면 Docker가 같은 이름의 디렉터리를 만들어 수집 설정이 깨진다) `http://127.0.0.1:3000`에서 로그인하면 "Orbit 운영" 대시보드가 있다. Prometheus 대상 상태는 Grafana Explore에서 `up{job="orbit"}`로 본다.
+5. 끄려면 `docker compose down`(데이터 유지) 또는 `down -v`(데이터 삭제).
+
+지표 라벨에는 상태·도구 이름·경로 템플릿 같은 작은 고정 집합만 쓴다. VM 배포 뒤 메모리를 다시 잰다(측정 전에는 영향이 작다고 보지 않는다).

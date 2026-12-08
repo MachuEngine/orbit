@@ -20,6 +20,7 @@ from orbit.core.config import Settings
 from orbit.core.ids import Uuid7Generator
 from orbit.db.session import AsyncDatabase
 from orbit.llm.stt import SpeechToText, SttError
+from orbit.runflow.metrics import LIMIT_REJECTIONS
 from orbit.voice import usage
 from orbit.voice.limits import (
     ASSUMED_BYTES_PER_SECOND,
@@ -97,6 +98,7 @@ def build_voice_router(stt: SpeechToText | None) -> APIRouter:
             max_seconds_per_day=settings.voice_max_seconds_per_day,
         )
         if reservation.verdict != "ok" or reservation.usage_id is None:
+            LIMIT_REJECTIONS.labels("voice").inc()
             raise _fail(429, "usage_limit_exceeded", size)
 
         try:

@@ -19,6 +19,17 @@ from orbit.db.session import AsyncDatabase
 from orbit.llm.interface import LLM, RecordingLLM, UsageRecorder
 from orbit.runflow.deps import RunDeps
 from orbit.runflow.guards import ContentGuard, GuardVerdict, IntentGuard
+from orbit.runflow.metrics import (
+    KNOWN_TOOLS,
+    RUN_COST,
+    RUN_SECONDS,
+    RUN_STEPS,
+    RUN_TOKENS,
+    RUNS,
+    TOOL_DUPLICATES,
+    mark_run_ended,
+    tool_label,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -134,11 +145,54 @@ async def log_run_end(
                 {"id": run_id, "ws": ws},
             )
         ).one_or_none()
-    if row is None or row.status not in ("succeeded", "failed", "cancelled"):
-        return
+        if row is None or row.status not in ("succeeded", "failed", "cancelled"):
+            return
+        # 효율 필드(ADR-0046 §3). 실행된 도구 호출만 센다(nodes `executed` 표시). 같은 도구·같은
+        # 인자(jsonb 동등)의 두 번째 이후가 반복이다. 인자는 DB 안에서만 비교하고 읽어 오지 않는다.
+        eff = (
+            await s.execute(
+                text(
+                    "WITH calls AS ("
+                    " SELECT m.content->>'step' AS step, c->>'id' AS id, c->>'name' AS name,"
+                    " c->'arguments' AS args FROM"
+                    " (SELECT content FROM run_message WHERE run_id = :id AND workspace_id = :ws"
+                    "  AND role = 'assistant'"
+                    "  AND jsonb_typeof(content->'tool_calls') = 'array') m,"
+                    " jsonb_array_elements(m.content->'tool_calls') c),"
+                    " done AS (SELECT content->>'step' AS step, content->>'tool_call_id' AS id,"
+                    " (content->>'is_error')::boolean AS is_error FROM run_message"
+                    " WHERE run_id = :id AND workspace_id = :ws AND role = 'tool'"
+                    " AND content->>'executed' = 'true')"
+                    " SELECT c.name, count(*) AS calls,"
+                    " count(*) FILTER (WHERE d.is_error) AS errors,"
+                    " count(*) - count(DISTINCT c.args) AS dups"
+                    " FROM done d JOIN calls c ON c.step = d.step AND c.id = d.id"
+                    " GROUP BY c.name"
+                ),
+                {"id": run_id, "ws": ws},
+            )
+        ).all()
+    tool_calls = sum(int(r.calls) for r in eff)
+    tool_errors = sum(int(r.errors) for r in eff)
+    per_tool_dups = [(str(r.name), int(r.dups)) for r in eff]
+    duplicate_calls = sum(d for _, d in per_tool_dups)
+    duration = (now - row.created_at).total_seconds()
+    cost = float(row.cost_usd) if row.cost_usd is not None else 0.0
+    if not mark_run_ended(str(run_id)):
+        return  # 같은 run의 겹친 처리. 이미 냈다
+    RUNS.labels(row.status).inc()
+    RUN_SECONDS.observe(duration)
+    RUN_STEPS.observe(row.steps)
+    RUN_COST.inc(cost)
+    RUN_TOKENS.labels("input").inc(row.input_tokens or 0)
+    RUN_TOKENS.labels("output").inc(row.output_tokens or 0)
+    for name, dups in per_tool_dups:
+        if dups:
+            TOOL_DUPLICATES.labels(tool_label(name, KNOWN_TOOLS)).inc(dups)
     logger.info(
         "run 종료: run_id=%s workspace_id=%s status=%s steps=%d input_tokens=%d output_tokens=%d"
-        " cost_usd=%s cost_incomplete=%s duration_s=%.1f",
+        " cost_usd=%s cost_incomplete=%s duration_s=%.1f"
+        " tool_calls=%d tool_errors=%d duplicate_calls=%d",
         run_id,
         ws,
         row.status,
@@ -147,5 +201,8 @@ async def log_run_end(
         row.output_tokens or 0,
         row.cost_usd if row.cost_usd is not None else 0,
         str(cost_incomplete).lower(),
-        (now - row.created_at).total_seconds(),
+        duration,
+        tool_calls,
+        tool_errors,
+        duplicate_calls,
     )

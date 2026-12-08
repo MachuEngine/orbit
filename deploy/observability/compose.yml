@@ -1,0 +1,42 @@
+# 개발자 Mac용 관측 스택 (ADR-0046). 운영 VM에는 올리지 않는다.
+# 사용법: docs/runbook-production.md의 "지표 보기".
+#   cp targets.example.json targets.json   # 실제 tailnet 호스트로 고친다(git 제외)
+#   cp .env.example .env                   # 관리자 비밀번호를 고친다(git 제외)
+#   docker compose up -d
+name: orbit-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./targets.json:/etc/prometheus/targets.json:ro
+      - prometheus-data:/prometheus
+    networks: [obs]
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+    networks: [obs]
+
+networks:
+  obs:
+
+volumes:
+  prometheus-data:
+  grafana-data:
