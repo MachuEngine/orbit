@@ -103,4 +103,4 @@ run이 끝나지 않은 채 남으면(프로세스 중단 등) 그 run은 생성
 4. `test -f targets.json && docker compose up -d` 후(파일이 없으면 Docker가 같은 이름의 디렉터리를 만들어 수집 설정이 깨진다) `http://127.0.0.1:3000`에서 로그인하면 "Orbit 운영" 대시보드가 있다. Prometheus 대상 상태는 Grafana Explore에서 `up{job="orbit"}`로 본다.
 5. 끄려면 `docker compose down`(데이터 유지) 또는 `down -v`(데이터 삭제).
 
-지표 라벨에는 상태·도구 이름·경로 템플릿 같은 작은 고정 집합만 쓴다. VM 배포 뒤 메모리를 다시 잰다(측정 전에는 영향이 작다고 보지 않는다).
+지표 라벨에는 상태·도구 이름·경로 템플릿 같은 작은 고정 집합만 쓴다. 2026-12-09 VM 배포(`d16c954`) 직후 잰 값: app 컨테이너 133.8MiB(배포 전 137.3MiB), postgres 65.4MiB, 스왑 99MiB. 재시작 직후 유휴 상태 한 번의 값이라 run이 쌓인 뒤의 영향은 아직 모른다. §11 1주 관찰 때 `docker stats`로 다시 잰다. tailnet에서 `https://<TS_HOST>/metrics`가 200을 돌려주고 라벨에 method·route·status_class 같은 고정 값만 있는 것을 확인했다.
