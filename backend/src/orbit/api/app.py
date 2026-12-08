@@ -18,6 +18,7 @@ from fastapi import APIRouter, FastAPI, Request, Response, status
 from orbit.api.auth import build_auth_router, build_google_login, ensure_startable
 from orbit.api.connections import build_connections_router
 from orbit.api.mail_index import build_mail_index_router
+from orbit.api.metrics import install_metrics
 from orbit.api.notifications import build_notifications_router
 from orbit.api.runs import router as runs_router
 from orbit.api.security import install_security
@@ -167,6 +168,7 @@ def create_app(
 
     app = FastAPI(title="Orbit", lifespan=lifespan)
     install_security(app)
+    install_metrics(app)  # /metrics는 SPA catch-all보다 먼저 등록된다(ADR-0046)
     app.state.settings = resolved
     app.state.clock = resolved_clock
     app.state.ids = resolved_ids

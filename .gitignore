@@ -73,3 +73,7 @@ frontend/dist/
 deploy/*.env
 deploy/data_key
 deploy/session_signing_key
+
+# 관측 스택의 실제 대상·비밀값 (deploy/observability/). 예시 파일만 커밋한다
+deploy/observability/targets.json
+deploy/observability/.env

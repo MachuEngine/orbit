@@ -46,6 +46,7 @@ from orbit.records.runs import (
 )
 from orbit.runflow.fingerprint import PATTERN, config_fingerprint
 from orbit.runflow.jobs import EXECUTE_RUN, RESUME_RUN
+from orbit.runflow.metrics import LIMIT_REJECTIONS
 from orbit.runflow.repo import (
     get_tool_call,
     is_deadlock,
@@ -164,11 +165,17 @@ async def _enforce_run_limits(
             {"ws": ws, "hour": now - HOUR_WINDOW, "day": now - DAY_WINDOW},
         )
     ).one()
-    if (
-        int(hourly) >= settings.run_max_per_hour
-        or float(daily_cost) >= settings.run_max_cost_usd_per_day
-        or int(active) >= settings.run_max_active
-    ):
+    reason = (
+        "runs_per_hour"
+        if int(hourly) >= settings.run_max_per_hour
+        else "cost_per_day"
+        if float(daily_cost) >= settings.run_max_cost_usd_per_day
+        else "active_runs"
+        if int(active) >= settings.run_max_active
+        else None
+    )
+    if reason is not None:
+        LIMIT_REJECTIONS.labels(reason).inc()
         logger.warning(
             "run 한도 초과: workspace_id=%s runs_1h=%d active=%d", ws, int(hourly), int(active)
         )

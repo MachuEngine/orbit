@@ -12,6 +12,7 @@ dependencies = [
     "langgraph==1.2.20",
     "langgraph-checkpoint-postgres==3.2.0",
     "procrastinate==3.10.0",
+    "prometheus-client>=0.26.0",
     "psycopg[binary,pool]==3.3.8",
     "pydantic-settings>=2.16.2",
     "pyjwt[crypto]==2.15.1",
