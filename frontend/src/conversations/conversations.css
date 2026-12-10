@@ -44,8 +44,23 @@ body.conversation-scroll-lock {
   font-weight: var(--font-weight-medium);
 }
 
-.conversation-panel > .btn-ink {
+.conversation-logo {
+  flex: none;
+  width: 6.25rem;
+  height: 2.5rem;
+  color: var(--color-ink);
+}
+
+/* 새 대화: 종이 바탕 + ink 테두리의 가벼운 버튼. 왼쪽 정렬이다. */
+.conversation-new {
+  justify-content: flex-start;
   width: 100%;
+}
+
+/* 넓은 화면의 구역 이름: 새 대화 버튼과 목록 사이의 작은 글자 */
+.conversation-section {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
 }
 
 .conversation-note {

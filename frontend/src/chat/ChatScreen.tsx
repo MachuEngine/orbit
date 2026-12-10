@@ -8,6 +8,7 @@ import { NotificationCenter } from "../notifications/NotificationCenter";
 import type { NotificationsApi } from "../notifications/useNotifications";
 import { useComposer } from "../composer/useComposer";
 import { CONVERSATION_PANEL_ID, ConversationPanel } from "../conversations/ConversationPanel";
+import { conversationTitle } from "../conversations/format";
 import { turnsToView } from "../conversations/turns";
 import { useConversationList } from "../conversations/useConversationList";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "../conversations/useMediaQuery";
@@ -273,6 +274,25 @@ export function ChatScreen({
     hadApproval.current = approvalId !== null;
   }, [approvalId]);
 
+  const currentItem =
+    conversationId === undefined
+      ? undefined
+      : list.state.items.find((item) => item.id === conversationId);
+  // 대화가 있는데 목록에 아직 없으면(방금 만든 직후 등) 제목을 모르므로 "대화"로 둔다.
+  const headerTitle =
+    conversationId === undefined
+      ? "새 대화"
+      : currentItem === undefined
+        ? "대화"
+        : conversationTitle(currentItem.title);
+  const suggest = useCallback(
+    (text: string) => {
+      appendText(text);
+      inputRef.current?.focus();
+    },
+    [appendText],
+  );
+
   return (
     <div className="chat-shell">
       {(wide || drawerShown) && (
@@ -290,23 +310,27 @@ export function ChatScreen({
       )}
       <main className="chat paper-texture" inert={drawerShown}>
         <h1 className="visually-hidden">{PRODUCT_NAME} 대화</h1>
-        <header className="chat-header">
+        <header className={`chat-header${wide ? " chat-header-wide" : ""}`}>
           <div className="chat-header-start">
-            <Logo className="chat-logo" />
-            {!wide && (
-              <button
-                type="button"
-                ref={toggleRef}
-                className="btn btn-ink"
-                aria-expanded={drawerShown}
-                aria-controls={drawerShown ? CONVERSATION_PANEL_ID : undefined}
-                onClick={() => {
-                  returnFocus.current = "toggle";
-                  setDrawerOpen(true);
-                }}
-              >
-                대화 목록
-              </button>
+            {wide ? (
+              <p className="chat-title">{headerTitle}</p>
+            ) : (
+              <>
+                <Logo className="chat-logo" />
+                <button
+                  type="button"
+                  ref={toggleRef}
+                  className="btn btn-secondary"
+                  aria-expanded={drawerShown}
+                  aria-controls={drawerShown ? CONVERSATION_PANEL_ID : undefined}
+                  onClick={() => {
+                    returnFocus.current = "toggle";
+                    setDrawerOpen(true);
+                  }}
+                >
+                  대화 목록
+                </button>
+              </>
             )}
           </div>
           <div className="chat-header-actions">
@@ -314,7 +338,7 @@ export function ChatScreen({
             <button type="button" className="btn btn-secondary" onClick={onOpenConnections}>
               계정 연결
             </button>
-            <button type="button" className="btn btn-ink" onClick={onSignOut}>
+            <button type="button" className="btn btn-quiet" onClick={onSignOut}>
               로그아웃
             </button>
           </div>
@@ -354,6 +378,7 @@ export function ChatScreen({
                 sendStatus={composer.status}
                 results={state.results}
                 working={busy}
+                {...(approvalWait || loading ? {} : { onSuggest: suggest })}
                 {...(speech.supported
                   ? { readAloud: { speakingKey: speech.speakingKey, onToggle: speech.toggle } }
                   : {})}

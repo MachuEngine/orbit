@@ -6,6 +6,12 @@ import type { ComposerStatus } from "../composer/useComposer";
 import { ReadAloudButton } from "../voice/ReadAloudButton";
 import { Markdown } from "./Markdown";
 
+const SUGGESTIONS = [
+  "오늘 남은 일정 알려 줘",
+  "답장이 필요한 메일만 골라 줘",
+  "디자인 검토 자료가 어디 있는지 찾아 줘",
+];
+
 function resultIcon(status: ExecutionOutcome["status"]): { icon: IconName; tone: string } {
   switch (status) {
     case "succeeded":
@@ -27,6 +33,7 @@ export function MessageList({
   results,
   working,
   readAloud,
+  onSuggest,
 }: {
   messages: ChatMessage[];
   /** 아직 서버에 접수되지 않은 사용자 메시지 */
@@ -37,6 +44,8 @@ export function MessageList({
   working: boolean;
   /** 비서 답마다 "읽어 주기" 버튼을 보인다(ADR-0025 §4). 없으면 버튼이 없다. */
   readAloud?: { speakingKey: string | null; onToggle: (key: string, text: string) => void };
+  /** 예시 요청을 누르면 그 문장으로 부른다. 없으면 예시 버튼을 그리지 않는다. 전송은 하지 않는다. */
+  onSuggest?: (text: string) => void;
 }) {
   const empty = messages.length === 0 && outgoing === null;
   return (
@@ -44,11 +53,28 @@ export function MessageList({
       {empty && (
         <li className="messages-empty">
           <p className="display-ko messages-empty-title" aria-hidden="true">
-            새 대화
+            무엇을 처리할까요?
           </p>
           <p className="messages-empty-note">
-            메일, 일정, 문서에 대해 물어보세요. 예: “내일 일정 알려 줘”
+            메일·일정·문서를 찾고 정리합니다. 메일을 보내거나 일정을 바꾸는 일은 실행 전에 확인을
+            받습니다.
           </p>
+          {onSuggest !== undefined && (
+            <div className="suggestions" role="group" aria-label="예시 요청">
+              {SUGGESTIONS.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  className="suggestion"
+                  onClick={() => {
+                    onSuggest(text);
+                  }}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
         </li>
       )}
       {messages.map((message) =>

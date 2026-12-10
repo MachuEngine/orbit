@@ -202,7 +202,7 @@ describe("채팅 화면", () => {
   it("빈 대화는 처음 할 일을 안내하고 입력창에는 이름표가 있다", async () => {
     stubApi(() => json(signedIn));
     render(<App />);
-    expect(await screen.findByText(/물어보세요/)).toBeInTheDocument();
+    expect(await screen.findByText(/메일·일정·문서를 찾고 정리합니다/)).toBeInTheDocument();
     const input = screen.getByLabelText("메시지");
     expect(input).toHaveAccessibleDescription(/Enter로 전송하고/);
     expect(screen.getByRole("log", { name: "대화" })).toBeInTheDocument();

@@ -152,6 +152,55 @@ describe("대화 목록 (넓은 화면)", () => {
     expect(screen.queryByRole("button", { name: "대화 목록" })).toBeNull();
   });
 
+  it('헤더에 현재 대화 제목을 보이고 새 대화면 "새 대화"를 보인다', async () => {
+    stubViewport(true);
+    stubApi({ details: { c2: { id: "c2", turns: [turn({})] } } });
+    render(<App />);
+    const title = () => document.querySelector(".chat-title");
+    expect(await screen.findByRole("navigation", { name: "대화 목록" })).toBeInTheDocument();
+    expect(title()).toHaveTextContent("새 대화");
+    await userEvent.click(await screen.findByRole("button", { name: /내일 일정 알려 줘/ }));
+    await waitFor(() => {
+      expect(title()).toHaveTextContent("내일 일정 알려 줘");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "새 대화" }));
+    expect(title()).toHaveTextContent("새 대화");
+  });
+
+  it('목록에 없는 대화를 보고 있으면 헤더 제목은 "대화"다', async () => {
+    stubViewport(true);
+    stubApi({});
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText("메시지"), "새 질문{Enter}");
+    await waitFor(() => {
+      expect(document.querySelector(".chat-title")).toHaveTextContent(/^대화$/);
+    });
+  });
+
+  it("대화를 불러오는 중에는 예시 요청을 숨긴다", async () => {
+    stubViewport(true);
+    stubApi({ detail: () => new Promise<Response>(() => undefined) });
+    render(<App />);
+    expect(await screen.findByRole("group", { name: "예시 요청" })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /내일 일정 알려 줘/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole("group", { name: "예시 요청" })).toBeNull();
+    });
+  });
+
+  it("예시 요청을 누르면 입력창에 문장이 들어가고 전송하지 않는다", async () => {
+    stubViewport(true);
+    const calls = stubApi({});
+    render(<App />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "답장이 필요한 메일만 골라 줘" }),
+    );
+    const input = screen.getByRole("textbox", { name: "메시지" });
+    expect(input).toHaveValue("답장이 필요한 메일만 골라 줘");
+    expect(input).toHaveFocus();
+    expect(calls.runBodies).toHaveLength(0);
+  });
+
   it("목록이 비면 안내하고, 불러오지 못하면 다시 불러올 수 있다", async () => {
     stubViewport(true);
     let fail = true;
@@ -205,7 +254,7 @@ describe("대화 목록 (넓은 화면)", () => {
     await screen.findByText("이전 질문");
     await userEvent.click(screen.getByRole("button", { name: "새 대화" }));
     expect(screen.queryByText("이전 질문")).toBeNull();
-    expect(screen.getByText(/물어보세요/)).toBeInTheDocument();
+    expect(screen.getByText(/메일·일정·문서를 찾고 정리합니다/)).toBeInTheDocument();
     expect(screen.getByLabelText("메시지")).toHaveFocus();
     for (const item of screen.getAllByRole("button", { name: /대화/ })) {
       expect(item).not.toHaveAttribute("aria-current");

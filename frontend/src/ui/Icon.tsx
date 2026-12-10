@@ -1,7 +1,17 @@
 import type { ReactNode } from "react";
 
 export type IconName =
-  "info" | "warning" | "ban" | "success" | "error" | "clock" | "bell" | "chevron" | "close" | "mic";
+  | "info"
+  | "warning"
+  | "ban"
+  | "success"
+  | "error"
+  | "clock"
+  | "bell"
+  | "chevron"
+  | "close"
+  | "mic"
+  | "plus";
 
 const SHAPES: Record<IconName, ReactNode> = {
   info: (
@@ -50,6 +60,7 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M4.8 9.5a5.2 5.2 0 0 0 10.4 0M10 14.7v2.8" strokeLinecap="round" />
     </>
   ),
+  plus: <path d="M10 4v12M4 10h12" strokeLinecap="square" />,
   chevron: <path d="m5 7.5 5 5 5-5" strokeLinecap="square" />,
   close: <path d="m5 5 10 10M15 5 5 15" strokeLinecap="square" />,
   clock: (

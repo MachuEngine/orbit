@@ -122,7 +122,7 @@
 
 /* ── 목록 구분선 ──────────────────────────────────────
  * 행 구분선은 기본이 divider(회색 25%)인데 흰 종이 위에서는 거의 보이지 않는다. 밝은 서피스 안의 목록은
- * 장식선 sheet 1px를 쓴다(--row-line). sheet 선은 시트·모래·틴트 바탕에서 사라지므로 그 위(.section-sheet, .section-sand, .section-tint, .chat, .conversation-panel, .conn, .conn-card, .login, .login-card)는 ink 1px다.
+ * 장식선 sheet 1px를 쓴다(--row-line). sheet 선은 시트·모래·틴트 바탕에서 사라지므로 그 위(.section-sheet, .section-sand, .section-tint, .chat, .conversation-panel, .conn, .conn-card, .login, .login-card, .composer-box, .suggestion)는 ink 1px다.
  * 두 규칙의 클래스를 합치면 base.css의 밝은 서피스 목록과 같다. 어두운 섬(.surface-dark)은 divider로 되돌린다.
  * 정보를 전달하는 테두리(입력 등)에는 쓰지 않는다. */
 :root,
@@ -143,7 +143,9 @@
   .conn,
   .conn-card,
   .login,
-  .login-card
+  .login-card,
+  .composer-box,
+  .suggestion
 ) {
   --row-line: var(--color-ink);
 }

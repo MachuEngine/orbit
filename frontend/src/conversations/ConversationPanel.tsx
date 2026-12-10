@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ConversationListState } from "./useConversationList";
 import { conversationTitle, formatLastActivity } from "./format";
 import { Icon } from "../ui/Icon";
+import { Logo } from "../ui/Logo";
 import "./conversations.css";
 
 export const CONVERSATION_PANEL_ID = "conversation-panel";
@@ -89,17 +90,25 @@ export function ConversationPanel({
 
   const content = (
     <>
-      <div className="conversation-head">
-        <h2 className="conversation-heading">대화</h2>
-        {drawer && (
+      {drawer ? (
+        <div className="conversation-head">
+          <h2 className="conversation-heading">대화</h2>
           <button type="button" className="btn btn-ink" onClick={onClose}>
             닫기
           </button>
-        )}
-      </div>
-      <button type="button" className="btn btn-ink" disabled={busy} onClick={onNew}>
-        새 대화
+        </div>
+      ) : (
+        <Logo className="conversation-logo" />
+      )}
+      <button
+        type="button"
+        className="btn btn-secondary conversation-new"
+        disabled={busy}
+        onClick={onNew}
+      >
+        <Icon name="plus" />새 대화
       </button>
+      {!drawer && <h2 className="conversation-heading conversation-section">대화</h2>}
       {loadError !== null && (
         <p className="conversation-note tone-error" role="alert">
           {loadError}
