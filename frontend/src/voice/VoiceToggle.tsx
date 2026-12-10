@@ -15,7 +15,7 @@ export function VoiceToggle({ voice }: { voice: VoiceInput }) {
   return (
     <button
       type="button"
-      className={`btn btn-secondary voice-toggle${recording ? " voice-toggle-on" : ""}`}
+      className={`btn btn-quiet btn-icon voice-toggle${recording ? " voice-toggle-on" : ""}`}
       aria-pressed={recording}
       // disabled를 쓰면 포커스가 사라지므로 aria-disabled로 두고 클릭만 무시한다.
       aria-disabled={transcribing}

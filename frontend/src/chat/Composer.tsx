@@ -61,8 +61,9 @@ export function Composer({
         />
         <div className="composer-actions">
           {voice !== undefined && voice.supported && <VoiceToggle voice={voice} />}
-          <button type="submit" className="btn btn-primary" disabled={sending || blocked}>
-            {sending ? "전송 중" : "전송"}
+          <button type="submit" className="btn btn-primary btn-icon" disabled={sending || blocked}>
+            <Icon name="send" />
+            <span className="send-label">{sending ? "전송 중" : "전송"}</span>
           </button>
         </div>
       </div>

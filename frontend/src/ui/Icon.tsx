@@ -11,9 +11,16 @@ export type IconName =
   | "chevron"
   | "close"
   | "mic"
-  | "plus";
+  | "plus"
+  | "send"
+  | "logout";
 
 const SHAPES: Record<IconName, ReactNode> = {
+  logout: (
+    <>
+      <path d="M8 3H4v14h4M8 10h9M14 7l3 3-3 3" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
   info: (
     <>
       <circle cx="10" cy="10" r="7.5" />
@@ -60,9 +67,10 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M4.8 9.5a5.2 5.2 0 0 0 10.4 0M10 14.7v2.8" strokeLinecap="round" />
     </>
   ),
-  plus: <path d="M10 4v12M4 10h12" strokeLinecap="square" />,
-  chevron: <path d="m5 7.5 5 5 5-5" strokeLinecap="square" />,
-  close: <path d="m5 5 10 10M15 5 5 15" strokeLinecap="square" />,
+  plus: <path d="M10 4v12M4 10h12" strokeLinecap="round" />,
+  send: <path d="M10 16V4M5 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />,
+  chevron: <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />,
+  close: <path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" />,
   clock: (
     <>
       <circle cx="10" cy="10" r="7.5" />

@@ -5,7 +5,6 @@ import { PRODUCT_NAME } from "../brand";
 import { getConnectBridge } from "../desktop/bridge";
 import { Icon } from "../ui/Icon";
 import { Logo } from "../ui/Logo";
-import { Envelope } from "../ui/illustrations/Envelope";
 import {
   CONNECTED_MESSAGE,
   DESKTOP_TEXT,
@@ -159,7 +158,7 @@ export function ConnectionsScreen({
   };
 
   return (
-    <main className="conn paper-texture">
+    <main className="conn">
       <header className="conn-header">
         <Logo className="conn-logo" />
         <button type="button" className="btn btn-secondary" onClick={onBack}>
@@ -196,11 +195,7 @@ export function ConnectionsScreen({
               </p>
             )}
             {state.data.connections.length === 0 ? (
-              <section
-                className="conn-card conn-empty crop paper-texture"
-                aria-labelledby="conn-none"
-              >
-                <Envelope className="conn-empty-art" />
+              <section className="conn-card conn-empty" aria-labelledby="conn-none">
                 <h2 id="conn-none">Google 계정</h2>
                 <p>
                   연결된 계정이 없습니다. 연결하면 {PRODUCT_NAME}이 메일과 일정을 대신 살펴볼 수
@@ -299,7 +294,7 @@ function ConnectionCard({
     wasConfirming.current = confirming;
   }, [confirming]);
   return (
-    <section className="conn-card crop paper-texture" aria-labelledby={`conn-${item.id}`}>
+    <section className="conn-card" aria-labelledby={`conn-${item.id}`}>
       <h2 id={`conn-${item.id}`}>Google 계정</h2>
       <p className={`note ${active ? "tone-success" : "tone-error"}`}>
         <Icon name={active ? "success" : "error"} />
@@ -343,7 +338,7 @@ function ConnectionCard({
       {active && <MailIndexSection connectionId={item.id} pollMs={pollMs} />}
       {confirming ? (
         <div
-          className="conn-confirm retro retro-hard"
+          className="conn-confirm"
           role="group"
           aria-label="연결 해제 확인"
           ref={confirmRef}

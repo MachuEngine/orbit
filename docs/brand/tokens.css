@@ -1,43 +1,41 @@
-/* 레트로 다크 + 코발트·웜 그레이 팔레트 (2026-11-14 색상 전면 리뉴얼, brand-guide 8절). 다크 전용이다.
+/* Orbit 결재 테마 (2026-12-10 전면 리디자인, brand-guide 9절). 밝은 테마 전용이다.
  * tokens.json과 같은 값을 유지한다. 값을 바꾸면 두 파일을 같은 커밋에서 바꾸고 대비표를 다시 계산한다.
- * UI 코드는 색·글꼴 값을 여기 정의한 토큰으로만 쓴다.
+ * UI 코드는 색·글꼴·반경·그림자 값을 여기 정의한 토큰으로만 쓴다.
  */
 :root {
-  color-scheme: dark;
-  --color-bg: #0F131B;
-  --color-surface: #1B2230;
-  --color-surface-sunken: #141A24;
-  --color-text: #F4F2EC;
-  --color-text-muted: #A4ABB8;
-  --color-border: #7C8596;
-  --color-divider: rgba(164, 171, 184, 0.26);
-  --color-cell: rgba(164, 171, 184, 0.1);
-  --color-accent: #9DB4FF;
-  --color-accent-on-paper: #2244BC;
-  --color-focus: #F4F2EC;
-  --color-ink: #4A5568;
-  --color-paper: #FFFFFF;
-  --color-sheet: #E8E5DE;
-  --color-sheet-deep: #DAD6CC;
-  --color-on-paper: #1B2230;
-  --color-on-paper-muted: #3E4757;
-  --color-section-sand: #D9CFB4;
-  --color-section-tint: #C9D4F5;
-  --color-info: #7FD0E0;
-  --color-warning: #F0B44D;
-  --color-danger: #FF5C5C;
-  --color-success: #3DBE7C;
-  --color-error: #FF5C5C;
-  --color-paper-info: #0A4A5A;
-  --color-paper-warning: #5C3500;
-  --color-paper-danger: #7F1610;
-  --color-paper-success: #0F4D26;
-  --color-paper-error: #7F1610;
+  color-scheme: light;
+  --color-bg: #F1F2EE;
+  --color-surface: #FFFFFF;
+  --color-surface-sunken: #E6E8E2;
+  --color-hover: rgba(22, 25, 31, 0.05);
+  --color-text: #16191F;
+  --color-text-muted: #545A66;
+  --color-border: #7E847A;
+  --color-divider: rgba(22, 25, 31, 0.1);
+  --color-primary: #1D4F42;
+  --color-primary-hover: #163F35;
+  --color-on-primary: #FFFFFF;
+  --color-primary-soft: #DCE8E2;
+  --color-link: #1D4F42;
+  --color-focus: #1D4F42;
+  --color-seal: #B8321E;
+  --color-seal-hover: #9C2A19;
+  --color-on-seal: #FFFFFF;
+  --color-seal-soft: #F7E4DF;
+  --color-info: #0B5566;
+  --color-info-soft: #DCEBEE;
+  --color-warning: #7A4A00;
+  --color-warning-soft: #F5EAD5;
+  --color-danger: #A3221B;
+  --color-danger-soft: #F6E0DD;
+  --color-success: #1E6B3A;
+  --color-success-soft: #DDEDE2;
+  --color-error: #A3221B;
+  --color-error-soft: #F6E0DD;
 
   --font-body: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-display: "Inter Tight", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --font-mono: "JetBrains Mono", "Pretendard", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-pixel: "Galmuri11", "JetBrains Mono", monospace;
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
@@ -52,10 +50,10 @@
   --text-display: clamp(3rem, 8vw, 6rem);
   --leading-body: 1.7;
   --leading-heading: 1.35;
-  --leading-display: 0.8;
-  --leading-display-ko: 1.05;
+  --leading-display: 0.95;
+  --leading-display-ko: 1.1;
   --tracking-body: 0;
-  --tracking-heading: 0;
+  --tracking-heading: -0.01em;
   --measure-body: 44em;
 
   --space-1: 0.25rem;
@@ -66,7 +64,13 @@
   --space-6: 2rem;
   --space-7: 3rem;
 
-  --shadow-hard: 3px 3px 0 0 #4A5568;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+
+  --shadow-raise: 0 1px 2px rgba(22, 25, 31, 0.08);
+  --shadow-float: 0 1px 2px rgba(22, 25, 31, 0.06), 0 16px 40px -16px rgba(22, 25, 31, 0.28);
 
   --motion-fast: 120ms;
   --motion-base: 200ms;

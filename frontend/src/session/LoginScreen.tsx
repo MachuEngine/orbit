@@ -60,8 +60,8 @@ export function LoginScreen({
         ? loginErrorMessage(loginError)
         : "";
   return (
-    <main className="login paper-texture">
-      <div className="login-card paper-texture">
+    <main className="login">
+      <div className="login-card">
         <Logo className="login-logo" />
         <h1 className="visually-hidden">{PRODUCT_NAME} 로그인</h1>
         <p>메일·일정·문서를 대화로 다루려면 로그인해 주세요.</p>
@@ -121,8 +121,8 @@ export function LoginScreen({
 /** 세션 확인에 실패했을 때(서버에 닿지 못함) 보여 주는 화면. */
 export function ConnectionErrorScreen() {
   return (
-    <main className="login paper-texture">
-      <div className="login-card paper-texture">
+    <main className="login">
+      <div className="login-card">
         <Logo className="login-logo" />
         <p role="alert" className="login-error">
           <Icon name="error" />
@@ -144,8 +144,8 @@ export function ConnectionErrorScreen() {
 
 export function LoadingScreen() {
   return (
-    <main className="login paper-texture">
-      <p role="status" className="login-card paper-texture">
+    <main className="login">
+      <p role="status" className="login-card">
         불러오는 중입니다.
       </p>
     </main>

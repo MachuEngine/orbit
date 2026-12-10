@@ -3,9 +3,6 @@ import tokens from "../../../docs/brand/tokens.json";
 import { PRODUCT_NAME } from "../brand";
 import { Accordion } from "../ui/Accordion";
 import { Icon } from "../ui/Icon";
-import { Envelope } from "../ui/illustrations/Envelope";
-import { Halftone } from "../ui/illustrations/Halftone";
-import { RetroWindow } from "../ui/RetroWindow";
 
 // 개발 전용 스타일가이드. 토큰·글꼴·공용 컴포넌트를 한 화면에서 비교한다.
 // 문구는 모두 합성 예시이며 실제 메일·이름을 쓰지 않는다.
@@ -33,14 +30,14 @@ const COLOR_TOKENS = Object.entries(tokens.color).map(
   ([name, leaf]) => [name, leaf.$value] as const,
 );
 
-function CobaltSample({ className, title }: { className: string; title: string }) {
+function SurfaceSample({ className, title }: { className: string; title: string }) {
   return (
     <div className={`sg-surface ${className}`}>
       <p>{title}</p>
+      <p className="sg-muted">보조 글자는 text-muted를 쓴다.</p>
       <p>
-        <a href="#colors">코발트 링크</a>
+        <a href="#colors">링크</a>
       </p>
-      <p className="sg-active">활성 항목</p>
       <button type="button" className="btn btn-primary">
         주요 버튼
       </button>
@@ -58,37 +55,15 @@ function Colors() {
       </ul>
       <h3 className="sg-h3">서피스</h3>
       <div className="sg-grid">
-        <div className="sg-surface sg-surface-dark">
-          <p>다크 서피스</p>
-          <p className="sg-muted">보조 글자는 text-muted를 쓴다.</p>
-        </div>
-        <div className="sg-surface paper">
-          <p>종이 서피스</p>
-        </div>
-        <div className="sg-surface section-sheet">
-          <p>시트 서피스</p>
-          <p>의미 색 글자는 두지 않는다.</p>
-        </div>
-        <div className="sg-surface section-sand">
-          <p>모래 섹션</p>
-        </div>
-        <div className="sg-surface section-tint">
-          <p>코발트 틴트 섹션</p>
-        </div>
+        <SurfaceSample className="sg-on-bg" title="bg: 앱 바탕" />
+        <SurfaceSample className="sg-on-surface" title="surface: 카드·입력창" />
+        <SurfaceSample className="sg-on-sunken" title="surface-sunken: 사이드바" />
+        <SurfaceSample className="sg-on-soft" title="primary-soft: 현재 항목" />
       </div>
-      <h3 className="sg-h3">코발트: 링크·활성 항목 / 주요 버튼</h3>
+      <h3 className="sg-h3">도장색은 승인 지점에만</h3>
       <p className="sg-muted sg-measure">
-        어두운 바탕은 밝은 코발트(accent), 밝은 바탕은 진한 코발트(accent-on-paper)를 글자와 링크에
-        쓴다. 주요 버튼은 코발트가 아니라 ink 바탕 + paper 글자 + 각진 그림자다(어두운 바탕에서는
-        paper 바탕 + ink 글자).
+        seal은 승인 카드의 도장 표시와 실행 버튼에만 쓴다. 나머지 주요 동작은 primary(솔잎색)다.
       </p>
-      <div className="sg-grid">
-        <CobaltSample className="sg-surface-dark" title="다크" />
-        <CobaltSample className="paper" title="종이" />
-        <CobaltSample className="section-sheet" title="시트" />
-        <CobaltSample className="section-sand" title="모래" />
-        <CobaltSample className="section-tint" title="코발트 틴트" />
-      </div>
     </Section>
   );
 }
@@ -109,7 +84,6 @@ function Typography() {
           <span className="label-mono">mail-index/ready</span>{" "}
           <span className="label">한글 라벨은 Pretendard</span>
         </p>
-        <p className="sg-pixel">메일 색인 중 42/120 - 일정 확인 ABC abc 123</p>
       </div>
     </Section>
   );
@@ -125,62 +99,35 @@ function Buttons() {
         <button type="button" className="btn btn-primary">
           주요
         </button>
-        <button type="button" className="btn btn-ink">
-          검정
+        <button type="button" className="btn btn-seal">
+          승인 실행
+        </button>
+        <button type="button" className="btn btn-quiet">
+          조용한 버튼
+        </button>
+        <button type="button" className="btn btn-primary btn-icon" aria-label="전송">
+          <Icon name="send" />
         </button>
         <button type="button" className="btn btn-secondary" disabled>
           비활성
         </button>
       </div>
       <p className="sg-muted sg-measure">
-        포커스: Tab 키로 버튼에 이동하면 버튼 바깥 2px 간격을 두고 밝은색(밝은 바탕에서는 ink) 2px
-        링이 나타난다. 높이는 최소 44px이다.
+        버튼은 모두 알약이고 아이콘 버튼은 원형이다. 포커스: Tab 키로 버튼에 이동하면 버튼 바깥 2px
+        간격을 두고 2px 링이 나타난다. 높이는 최소 44px이다.
       </p>
-      <h3 className="sg-h3">박스 버튼 메뉴</h3>
-      <div className="sg-menu-wrap">
-        <div className="sg-menu">
-          <button type="button" className="btn btn-ink">
-            대화 목록
-          </button>
-          <button type="button" className="btn btn-ink">
-            알림
-          </button>
-          <button type="button" className="btn btn-ink">
-            계정 연결
-          </button>
-          <button type="button" className="btn btn-primary">
-            새 대화
-          </button>
-        </div>
-      </div>
-    </Section>
-  );
-}
-
-function Windows() {
-  return (
-    <Section title="레트로 창">
-      <p className="sg-muted sg-measure">
-        다크 배경에서는 border 색 바깥 테두리와 도트 디더링 그림자(dither)를 기본으로 쓴다. ink
-        그림자(hard)는 다크 배경에서 보이지 않아 밝은 판 위에서만 쓴다.
-      </p>
-      <h3 className="sg-h3">다크 배경 기본</h3>
-      <div className="sg-grid sg-grid-windows">
-        <RetroWindow title="메일 색인" headingLevel={4}>
-          <p>메일 색인 중 42/120</p>
-          <progress className="progress" max={120} value={42} aria-label="메일 색인 진행" />
-        </RetroWindow>
-      </div>
-      <h3 className="sg-h3">밝은 판 위</h3>
-      <div className="sg-surface section-sheet sg-window-on-sheet">
-        <RetroWindow
-          title="시트 위 창"
-          headingLevel={4}
-          shadow="hard"
-          close={{ label: "창 닫기", onClick: () => undefined }}
-        >
-          <p>일정 동기화 완료</p>
-        </RetroWindow>
+      <h3 className="sg-h3">사이드바 메뉴</h3>
+      <div className="sg-menu">
+        <button type="button" className="btn btn-primary">
+          새 대화
+        </button>
+        <button type="button" className="btn btn-quiet">
+          대화 목록
+        </button>
+        <button type="button" className="btn btn-quiet">
+          계정 연결
+        </button>
+        <p className="sg-active">현재 대화</p>
       </div>
     </Section>
   );
@@ -190,20 +137,15 @@ function Cards() {
   return (
     <Section title="카드">
       <div className="sg-grid">
-        <div className="crop sg-card">
-          <h3 className="sg-h3">크롭마크 카드</h3>
-          <p>모서리에 L자 표시를 그린다. 글자 문자는 쓰지 않는다.</p>
+        <div className="card sg-card">
+          <h3 className="sg-h3">평면 카드</h3>
+          <p>테두리(divider)로만 나누고 그림자는 없다. radius-lg를 쓴다.</p>
         </div>
-        <div className="section-sheet sg-card">
-          <RetroWindow title="오늘 일정" headingLevel={4} shadow="hard" compact>
-            <p>09:30 주간 회의</p>
-          </RetroWindow>
-        </div>
-        <div className="rule-left sg-card-plain">
+        <div className="sg-card-plain rule-left">
           <h3 className="sg-h3">긴 글 세로선</h3>
           <p>
-            긴 설명이나 인용은 왼쪽에 1px 선을 두고 안쪽 여백을 준다. 박스로 감싸지 않아 본문이
-            답답해 보이지 않는다.
+            긴 설명이나 인용은 왼쪽에 선을 두고 안쪽 여백을 준다. 박스로 감싸지 않아 본문이 답답해
+            보이지 않는다.
           </p>
         </div>
       </div>
@@ -229,8 +171,8 @@ function Inputs() {
             setText(event.target.value);
           }}
         />
-        <button type="button" className="btn btn-primary">
-          보내기
+        <button type="button" className="btn btn-primary btn-icon" aria-label="보내기">
+          <Icon name="send" />
         </button>
       </div>
       <p className="note tone-error">
@@ -243,14 +185,12 @@ function Inputs() {
 
 function Chat() {
   return (
-    <Section title="채팅 말풍선">
-      <div className="sg-chat section-sheet">
+    <Section title="채팅과 승인 카드">
+      <div className="sg-chat">
         <div className="sg-user">
-          <span className="sg-tag-user tag">나</span>
           <p>내일 오전 일정 알려줘</p>
         </div>
         <div className="sg-assistant">
-          <span className="tag tag-mono sg-tag-assistant">{PRODUCT_NAME}</span>
           <p>내일 오전에는 일정이 두 건 있습니다.</p>
           <ul>
             <li>09:30 주간 회의</li>
@@ -258,37 +198,38 @@ function Chat() {
           </ul>
         </div>
         <div className="sg-user">
-          <span className="sg-tag-user tag">나</span>
           <p>회의 전에 보낼 메일이 있는지 봐줘</p>
         </div>
         <div className="sg-assistant">
-          <span className="tag tag-mono sg-tag-assistant">{PRODUCT_NAME}</span>
           <p>
-            회의 자료를 요청하는 메일이 한 통 있습니다. 답장 초안을 만들어 두었으니 아래 승인 창에서
-            확인해 주세요.
+            회의 자료를 요청하는 메일이 한 통 있습니다. 답장 초안을 만들어 두었으니 아래 승인
+            카드에서 확인해 주세요.
           </p>
         </div>
-        <RetroWindow title="메일 보내기 승인" headingLevel={3} shadow="hard">
-          <p>
-            <span className="label">보낼 메일</span> 제목: 회의 자료 공유
-          </p>
-          <p className="note tone-paper-warning">
+        <section className="sg-approval" aria-labelledby="sg-approval-title">
+          <header className="sg-approval-head">
+            <span className="stamp" aria-hidden="true">
+              결재
+            </span>
+            <h3 id="sg-approval-title">메일 보내기</h3>
+          </header>
+          <p className="sg-band sg-band-warning">
             <Icon name="warning" />
             <span>받는 사람이 처음 보는 주소입니다. 메일 본문에서 가져온 값입니다.</span>
           </p>
-          <p className="note tone-paper-danger">
+          <p className="note tone-danger">
             <Icon name="ban" />
             <span>보낸 메일은 되돌릴 수 없습니다.</span>
           </p>
           <div className="sg-row">
-            <button type="button" className="btn btn-primary">
-              메일 보내기
+            <button type="button" className="btn btn-seal">
+              보내기
             </button>
             <button type="button" className="btn btn-secondary">
-              취소
+              실행하지 않기
             </button>
           </div>
-        </RetroWindow>
+        </section>
       </div>
     </Section>
   );
@@ -314,7 +255,7 @@ function Tags() {
           <Icon name="warning" />
           <span>경고: 연결이 곧 만료됩니다.</span>
         </li>
-        <li className="note tone-error">
+        <li className="note tone-danger">
           <Icon name="ban" />
           <span>위험: 메일을 삭제하면 되돌릴 수 없습니다.</span>
         </li>
@@ -349,54 +290,28 @@ function Accordions() {
   );
 }
 
-function PaperTexture() {
+function Progress() {
   return (
-    <Section title="종이 질감">
-      <div className="sg-grid">
-        <div className="sg-paper-sample paper-texture section-sheet">
-          <p>시트 바탕 위의 종이 결입니다.</p>
+    <Section title="진행과 빈 상태">
+      <div className="sg-grid sg-grid-wide">
+        <div className="card sg-card">
+          <p>메일 색인 중 42/120</p>
+          <progress className="progress" max={120} value={42} aria-label="메일 색인 진행" />
         </div>
-        <div className="sg-paper-sample paper-texture paper">
-          <p>종이 카드 위의 종이 결입니다.</p>
+        <div className="card sg-card sg-empty">
+          <p>아직 가져온 메일이 없습니다.</p>
+          <button type="button" className="btn btn-primary">
+            메일 연결하기
+          </button>
         </div>
-      </div>
-    </Section>
-  );
-}
-
-function Textures() {
-  return (
-    <Section title="텍스처와 일러스트">
-      <div className="sg-grid">
-        <div className="sg-texture texture-dots" />
-        <div className="sg-texture texture-dither" />
-        <div className="sg-illust-box">
-          <Halftone className="sg-illust" />
+        <div className="card sg-card sg-empty">
+          <p>일정을 가져오는 중</p>
+          <span className="loading-dots" role="status" aria-label="불러오는 중">
+            <span />
+            <span />
+            <span />
+          </span>
         </div>
-        <div className="sg-illust-box">
-          <Envelope className="sg-illust" />
-        </div>
-      </div>
-      <div className="sg-grid sg-grid-windows">
-        <RetroWindow title="받은 메일 없음" headingLevel={3}>
-          <div className="sg-empty">
-            <Envelope className="sg-illust" />
-            <p>아직 가져온 메일이 없습니다.</p>
-            <button type="button" className="btn btn-primary">
-              메일 연결하기
-            </button>
-          </div>
-        </RetroWindow>
-        <RetroWindow title="불러오는 중" headingLevel={3}>
-          <div className="sg-empty">
-            <p className="sg-pixel">일정을 가져오는 중</p>
-            <span className="loading-dots" role="status" aria-label="불러오는 중">
-              <span />
-              <span />
-              <span />
-            </span>
-          </div>
-        </RetroWindow>
       </div>
     </Section>
   );
@@ -407,19 +322,17 @@ export function Styleguide() {
     <main className="sg">
       <header className="sg-head">
         <h1 className="sg-h1">{PRODUCT_NAME} 스타일가이드</h1>
-        <p className="label">개발 전용 / 레트로 다크 · 코발트</p>
+        <p className="label">개발 전용 / 결재 테마</p>
       </header>
       <Colors />
       <Typography />
       <Buttons />
-      <Windows />
       <Cards />
       <Inputs />
       <Chat />
       <Tags />
       <Accordions />
-      <PaperTexture />
-      <Textures />
+      <Progress />
     </main>
   );
 }

@@ -93,7 +93,7 @@ export function ConversationPanel({
       {drawer ? (
         <div className="conversation-head">
           <h2 className="conversation-heading">대화</h2>
-          <button type="button" className="btn btn-ink" onClick={onClose}>
+          <button type="button" className="btn btn-quiet" onClick={onClose}>
             닫기
           </button>
         </div>
@@ -102,7 +102,7 @@ export function ConversationPanel({
       )}
       <button
         type="button"
-        className="btn btn-secondary conversation-new"
+        className="btn btn-primary conversation-new"
         disabled={busy}
         onClick={onNew}
       >
