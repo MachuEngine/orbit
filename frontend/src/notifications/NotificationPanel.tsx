@@ -143,7 +143,7 @@ export function NotificationPanel({
         aria-hidden="true"
         onClick={onClose}
       />
-      <div className="notify-frame surface-dark">
+      <div className="notify-frame">
         <div
           id={NOTIFICATION_PANEL_ID}
           ref={panelRef}
@@ -157,7 +157,7 @@ export function NotificationPanel({
             <h2 id={`${uid}-title`} className="notify-title">
               {T.panelTitle}
             </h2>
-            <button type="button" className="btn btn-ink" onClick={onClose}>
+            <button type="button" className="btn btn-quiet" onClick={onClose}>
               {T.close}
             </button>
           </div>

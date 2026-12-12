@@ -115,13 +115,11 @@ function ApprovalDetail({ approval, clock }: { approval: Approval; clock: Clock 
   }, []);
 
   return (
-    <section
-      className="approval retro retro-hard"
-      aria-labelledby="approval-title"
-      ref={root}
-      tabIndex={-1}
-    >
+    <section className="approval" aria-labelledby="approval-title" ref={root} tabIndex={-1}>
       <header className="approval-header">
+        <span className="stamp" aria-hidden="true">
+          결재
+        </span>
         <h2 id="approval-title">{label?.name ?? "실행 전 확인"}</h2>
       </header>
       {isIrreversible(approval.tool_name) && (
@@ -173,7 +171,7 @@ function ApprovalDetail({ approval, clock }: { approval: Approval; clock: Clock 
       <div className="approval-actions">
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-seal"
           disabled={locked}
           onClick={() => void submit("approve")}
         >

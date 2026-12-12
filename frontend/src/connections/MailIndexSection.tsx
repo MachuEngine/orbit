@@ -286,7 +286,7 @@ function ScopeItem({
       </div>
       {confirming && (
         <div
-          className="conn-confirm retro retro-hard"
+          className="conn-confirm"
           role="group"
           aria-label={T.deleteConfirmLabel}
           ref={confirmRef}
@@ -342,7 +342,7 @@ function StatusBlock({
       </dl>
       <div role="status">
         {status.sync_queued ? (
-          <div className="idx-progress retro retro-hard">
+          <div className="idx-progress">
             <p className="note tone-info">
               <Icon name="clock" />
               <span>{T.syncing}</span>

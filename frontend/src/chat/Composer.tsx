@@ -41,7 +41,7 @@ export function Composer({
       <label className="visually-hidden" htmlFor="composer-input">
         메시지
       </label>
-      <div className="composer-row">
+      <div className="composer-box">
         <textarea
           id="composer-input"
           ref={inputRef}
@@ -59,14 +59,31 @@ export function Composer({
             composer.inputProps.onKeyDown(event);
           }}
         />
-        {voice !== undefined && voice.supported && <VoiceToggle voice={voice} />}
-        <button type="submit" className="btn btn-primary" disabled={sending || blocked}>
-          {sending ? "전송 중" : "전송"}
-        </button>
+        <div className="composer-actions">
+          {voice !== undefined && voice.supported && <VoiceToggle voice={voice} />}
+          <button type="submit" className="btn btn-primary btn-icon" disabled={sending || blocked}>
+            <Icon name="send" />
+            <span className="send-label">{sending ? "전송 중" : "전송"}</span>
+          </button>
+        </div>
       </div>
-      <p id="composer-hint" className="composer-hint">
-        {blocked ? blockedHint : "Enter로 전송하고, Shift+Enter로 줄을 바꿉니다."}
-      </p>
+      <div className="composer-meta">
+        <p id="composer-hint" className="composer-hint">
+          {blocked ? blockedHint : "Enter로 전송하고, Shift+Enter로 줄을 바꿉니다."}
+        </p>
+        {autoRead !== undefined && (
+          <label className="voice-auto-read">
+            <input
+              type="checkbox"
+              checked={autoRead.checked}
+              onChange={(event) => {
+                autoRead.onChange(event.target.checked);
+              }}
+            />
+            <span>음성으로 질문하면 답을 자동으로 읽기</span>
+          </label>
+        )}
+      </div>
       {voice !== undefined && voice.supported && (
         <p className="voice-status" role="status">
           {voice.phase === "recording" && (
@@ -85,18 +102,6 @@ export function Composer({
           <Icon name="error" />
           <span>{voice.error}</span>
         </p>
-      )}
-      {autoRead !== undefined && (
-        <label className="voice-auto-read">
-          <input
-            type="checkbox"
-            checked={autoRead.checked}
-            onChange={(event) => {
-              autoRead.onChange(event.target.checked);
-            }}
-          />
-          <span>음성으로 질문하면 답을 자동으로 읽기</span>
-        </label>
       )}
       {failed && (
         <p id="composer-error" className="composer-error" role="alert">

@@ -34,7 +34,7 @@ export function NotificationCenter({
       <button
         type="button"
         ref={bellRef}
-        className="btn btn-secondary notify-bell"
+        className="btn btn-secondary btn-icon notify-bell"
         title={BELL_TITLE}
         aria-label={bellLabel(unread)}
         aria-haspopup="dialog"

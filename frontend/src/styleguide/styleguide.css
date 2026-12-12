@@ -37,8 +37,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.sg-card .sg-h3,
-.sg-card-plain .sg-h3 {
+.sg-card .sg-h3 {
   margin-top: 0;
 }
 
@@ -73,8 +72,7 @@
   list-style: none;
 }
 
-.sg-grid-windows {
-  /* 창이 행 높이만큼 늘어나 아래가 비어 보이지 않게 내용 높이만 차지한다. */
+.sg-grid-wide {
   align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   margin-bottom: var(--space-5);
@@ -83,11 +81,6 @@
 .sg-code {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-}
-
-.sg-pixel {
-  font-family: var(--font-pixel);
-  font-weight: var(--font-weight-regular);
 }
 
 /* 색 견본 */
@@ -106,43 +99,53 @@
 .sg-swatch {
   display: block;
   height: var(--space-6);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
 }
 
 .sg-surface {
   padding: var(--space-4);
+  border-radius: var(--radius-lg);
 }
 
 .sg-surface p {
   margin: 0 0 var(--space-2);
 }
 
-/* 활성 항목 견본: 왼쪽 막대와 글자 색이 바탕별 링크 색(--link-color)을 따른다. */
-.sg-active {
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--link-color);
-  color: var(--link-color);
+.sg-on-bg {
+  background: var(--color-bg);
 }
 
-.sg-surface-dark {
+.sg-on-surface {
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
 }
 
-.sg-window-on-sheet {
-  padding: var(--space-5);
+.sg-on-sunken {
+  background: var(--color-surface-sunken);
 }
 
-/* 버튼 메뉴 */
-.sg-menu-wrap {
-  display: flex;
-  justify-content: flex-end;
+.sg-on-soft {
+  background: var(--color-primary-soft);
 }
 
+/* 활성 항목 견본: primary-soft 바탕 + radius-md + 굵은 글자 */
+.sg-active {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* 메뉴 */
 .sg-menu {
   display: flex;
   flex-direction: column;
-  width: min(100%, 12rem);
+  gap: var(--space-1);
+  width: min(100%, 14rem);
+  padding: var(--space-3);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-lg);
 }
 
 .sg-menu .btn {
@@ -152,33 +155,37 @@
 /* 카드 */
 .sg-card {
   padding: var(--space-5);
-  background: var(--color-surface);
-}
-
-.sg-card.section-sheet {
-  background: var(--color-sheet);
 }
 
 .sg-card-plain {
   padding-block: var(--space-2);
 }
 
-/* 입력창 */
+/* 입력창: 떠 있는 흰 상자(shadow-float) + 원형 전송 버튼 */
 .sg-composer {
   display: flex;
   align-items: flex-end;
-  gap: var(--space-2);
   max-width: var(--measure-body);
   margin-bottom: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
 }
 
 .sg-composer .input {
   flex: 1;
   min-width: 0;
+  background: transparent;
+  border: 0;
   resize: none;
 }
 
-/* 채팅 시안: 시트 판 위에 내 메시지는 박스 없이 오른쪽 점선 세로선, 비서 답변은 왼쪽 점선 세로선.
+.sg-composer .btn {
+  margin: var(--space-2);
+}
+
+/* 채팅 시안: 내 메시지는 오른쪽 primary-soft 말풍선, 비서 답변은 말풍선 없이 본문이다.
  * 실제 화면은 chat/chat.css가 같은 모양을 그린다. */
 .sg-chat {
   display: flex;
@@ -186,54 +193,67 @@
   gap: var(--space-5);
   max-width: var(--measure-body);
   padding: var(--space-4);
+  background: var(--color-bg);
+  border-radius: var(--radius-lg);
 }
 
 .sg-user {
   align-self: flex-end;
   max-width: 85%;
-  padding-right: var(--space-4);
-  border-right: 1px dashed var(--color-ink);
-  color: var(--color-on-paper);
-  font-size: var(--text-md);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-lg);
   line-height: var(--leading-body);
 }
 
-.sg-user p {
+.sg-user p,
+.sg-assistant p {
   margin: 0;
-}
-
-.sg-chat .sg-tag-user,
-.sg-chat .sg-tag-assistant {
-  display: block;
-  width: fit-content;
-  margin-bottom: var(--space-1);
-}
-
-.sg-chat .sg-tag-user {
-  margin-left: auto;
-  background: var(--color-paper);
-  border-color: var(--color-ink);
-  color: var(--color-on-paper);
-}
-
-.sg-chat .sg-tag-assistant {
-  border-color: var(--color-ink);
 }
 
 .sg-assistant {
-  padding-left: var(--space-4);
-  border-left: 1px dashed var(--color-ink);
-  font-size: var(--text-md);
   line-height: var(--leading-body);
-}
-
-.sg-assistant p {
-  margin: 0;
 }
 
 .sg-assistant ul {
   margin: 0;
   padding-left: var(--space-5);
+}
+
+/* 승인 카드 시안: 도장 표시 + 동작 이름, 경고 띠, 실행 버튼 */
+.sg-approval {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+}
+
+.sg-approval-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sg-approval-head h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.sg-band {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.sg-band-warning {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
 }
 
 .sg-notes {
@@ -245,37 +265,14 @@
   list-style: none;
 }
 
-/* 텍스처·일러스트 */
-.sg-texture {
-  height: 8rem;
-  border: 1px solid var(--color-divider);
-}
-
-.sg-illust-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.sg-illust {
-  width: 100%;
-  max-width: 9rem;
-  height: auto;
-}
-
+/* 빈 상태 */
 .sg-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
+  padding: var(--space-5);
   text-align: center;
-}
-
-.sg-empty .sg-illust {
-  color: var(--color-on-paper);
 }
 
 /* 색 견본 배경: 토큰마다 한 줄이다. */
@@ -289,6 +286,10 @@
 
 .sg-swatch[data-token="surface-sunken"] {
   background: var(--color-surface-sunken);
+}
+
+.sg-swatch[data-token="hover"] {
+  background: var(--color-hover);
 }
 
 .sg-swatch[data-token="text"] {
@@ -307,98 +308,82 @@
   background: var(--color-divider);
 }
 
-.sg-swatch[data-token="cell"] {
-  background: var(--color-cell);
+.sg-swatch[data-token="primary"] {
+  background: var(--color-primary);
 }
 
-.sg-swatch[data-token="accent"] {
-  background: var(--color-accent);
+.sg-swatch[data-token="primary-hover"] {
+  background: var(--color-primary-hover);
 }
 
-.sg-swatch[data-token="accent-on-paper"] {
-  background: var(--color-accent-on-paper);
+.sg-swatch[data-token="on-primary"] {
+  background: var(--color-on-primary);
+}
+
+.sg-swatch[data-token="primary-soft"] {
+  background: var(--color-primary-soft);
+}
+
+.sg-swatch[data-token="link"] {
+  background: var(--color-link);
 }
 
 .sg-swatch[data-token="focus"] {
   background: var(--color-focus);
 }
 
-.sg-swatch[data-token="ink"] {
-  background: var(--color-ink);
+.sg-swatch[data-token="seal"] {
+  background: var(--color-seal);
 }
 
-.sg-swatch[data-token="paper"] {
-  background: var(--color-paper);
+.sg-swatch[data-token="seal-hover"] {
+  background: var(--color-seal-hover);
 }
 
-.sg-swatch[data-token="sheet"] {
-  background: var(--color-sheet);
+.sg-swatch[data-token="on-seal"] {
+  background: var(--color-on-seal);
 }
 
-.sg-swatch[data-token="sheet-deep"] {
-  background: var(--color-sheet-deep);
-}
-
-.sg-swatch[data-token="on-paper"] {
-  background: var(--color-on-paper);
-}
-
-.sg-swatch[data-token="on-paper-muted"] {
-  background: var(--color-on-paper-muted);
-}
-
-.sg-swatch[data-token="section-sand"] {
-  background: var(--color-section-sand);
-}
-
-.sg-swatch[data-token="section-tint"] {
-  background: var(--color-section-tint);
+.sg-swatch[data-token="seal-soft"] {
+  background: var(--color-seal-soft);
 }
 
 .sg-swatch[data-token="info"] {
   background: var(--color-info);
 }
 
+.sg-swatch[data-token="info-soft"] {
+  background: var(--color-info-soft);
+}
+
 .sg-swatch[data-token="warning"] {
   background: var(--color-warning);
+}
+
+.sg-swatch[data-token="warning-soft"] {
+  background: var(--color-warning-soft);
 }
 
 .sg-swatch[data-token="danger"] {
   background: var(--color-danger);
 }
 
+.sg-swatch[data-token="danger-soft"] {
+  background: var(--color-danger-soft);
+}
+
 .sg-swatch[data-token="success"] {
   background: var(--color-success);
+}
+
+.sg-swatch[data-token="success-soft"] {
+  background: var(--color-success-soft);
 }
 
 .sg-swatch[data-token="error"] {
   background: var(--color-error);
 }
 
-.sg-swatch[data-token="paper-info"] {
-  background: var(--color-paper-info);
-}
-
-.sg-swatch[data-token="paper-warning"] {
-  background: var(--color-paper-warning);
-}
-
-.sg-swatch[data-token="paper-danger"] {
-  background: var(--color-paper-danger);
-}
-
-.sg-swatch[data-token="paper-success"] {
-  background: var(--color-paper-success);
-}
-
-.sg-swatch[data-token="paper-error"] {
-  background: var(--color-paper-error);
-}
-
-/* 종이 질감 견본: 질감은 .paper-texture(styles/components.css)가 그린다. */
-.sg-paper-sample {
-  min-height: calc(var(--space-6) * 3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-ink);
-  color: var(--color-on-paper);
+.sg-swatch[data-token="error-soft"] {
+  background: var(--color-error-soft);
 }

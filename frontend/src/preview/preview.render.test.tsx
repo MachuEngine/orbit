@@ -39,9 +39,7 @@ afterEach(() => {
 describe("화면 미리보기 장면을 앱에 그대로 띄운다", () => {
   it("chat-empty: 빈 화면 안내와 대화 목록 버튼이 보인다", async () => {
     show("chat-empty");
-    expect(
-      await screen.findByText("메일, 일정, 문서에 대해 물어보세요. 예: “내일 일정 알려 줘”"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/메일·일정·문서를 찾고 정리합니다/)).toBeInTheDocument();
   });
 
   it("chat-conversation: 비서 답변(마크다운)과 처리 결과 노트가 보인다", async () => {

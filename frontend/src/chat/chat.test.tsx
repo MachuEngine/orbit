@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { vi } from "vitest";
@@ -147,7 +147,7 @@ describe("MessageList", () => {
     render(
       <MessageList messages={[]} outgoing={null} sendStatus="idle" results={[]} working={false} />,
     );
-    expect(screen.getByText(/물어보세요/)).toBeInTheDocument();
+    expect(screen.getByText(/메일·일정·문서를 찾고 정리합니다/)).toBeInTheDocument();
   });
 
   it("빈 대화의 큰 제목은 시각 전용이다: heading·랜드마크를 만들지 않고 화면낭독기에 숨긴다", () => {
@@ -156,7 +156,29 @@ describe("MessageList", () => {
     );
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
-    expect(screen.getByText("새 대화")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("무엇을 처리할까요?")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("예시 요청을 누르면 그 문장으로 onSuggest를 부른다. onSuggest가 없으면 버튼이 없다", async () => {
+    const onSuggest = vi.fn();
+    const { rerender } = render(
+      <MessageList
+        messages={[]}
+        outgoing={null}
+        sendStatus="idle"
+        results={[]}
+        working={false}
+        onSuggest={onSuggest}
+      />,
+    );
+    const group = screen.getByRole("group", { name: "예시 요청" });
+    expect(within(group).getAllByRole("button")).toHaveLength(3);
+    await userEvent.click(within(group).getByRole("button", { name: "오늘 남은 일정 알려 줘" }));
+    expect(onSuggest).toHaveBeenCalledExactlyOnceWith("오늘 남은 일정 알려 줘");
+    rerender(
+      <MessageList messages={[]} outgoing={null} sendStatus="idle" results={[]} working={false} />,
+    );
+    expect(screen.queryByRole("group", { name: "예시 요청" })).not.toBeInTheDocument();
   });
 
   it("보내는 사람 태그는 보이는 글자이고 낭독되는 이름은 한 번뿐이다", () => {

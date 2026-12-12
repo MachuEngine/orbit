@@ -1,10 +1,10 @@
-/* 계정 연결 화면은 채팅 영역과 같은 시트 바탕의 밝은 서피스다(base.css의 밝은 서피스 목록). */
+/* 계정 연결 화면은 채팅 영역과 같은 bg 바탕이고, 카드는 흰 평면 카드(테두리, 그림자 없음)다. */
 .conn {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--color-sheet);
-  color: var(--color-on-paper);
+  background: var(--color-bg);
+  color: var(--color-text);
 }
 
 .conn-header {
@@ -14,13 +14,13 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-ink);
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .conn-logo {
   width: 6.25rem;
   height: 2.5rem;
-  color: var(--color-ink);
+  color: var(--color-primary);
 }
 
 .conn-body {
@@ -31,13 +31,6 @@
   max-width: var(--measure-body);
   margin: 0 auto;
   padding: var(--space-5) var(--space-4);
-}
-
-/* 라벨: 시트·종이 위에서는 왼쪽 세로선을 ink로, 글자는 보조 on-paper로 둔다. */
-.conn .label,
-.conn .label-mono {
-  border-left-color: var(--color-ink);
-  color: var(--color-on-paper-muted);
 }
 
 /* 설정 화면의 큰 제목. 한글이라 줄 간격은 display-ko(1.05)다. */
@@ -52,9 +45,9 @@
   justify-items: start;
   gap: var(--space-3);
   padding: var(--space-5);
-  background: var(--color-paper);
-  border: 1px solid var(--color-ink);
-  --crop-color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
 }
 
 .conn-card > * {
@@ -73,15 +66,8 @@
   gap: var(--space-2);
 }
 
-/* 계정 없음 빈 상태: 선화 봉투 그림 */
-.conn-empty-art {
-  width: 6rem;
-  height: auto;
-  color: var(--color-ink);
-}
-
 .conn-hint {
-  color: var(--color-on-paper-muted);
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 
@@ -102,38 +88,19 @@
   gap: var(--space-2);
 }
 
-/* 시트 위의 레트로 창(hard 변형): ink 타이틀바(글자 없는 장식), 종이 본문, ink 테두리, 검정 단색 그림자.
- * 본문은 밝은 바탕이므로 base.css의 밝은 바탕 목록에 들어 있다(ink 포커스 링, 종이용 의미 색, 링크).
- * 확인 상자는 되돌리기 어려운 동작을 묻는 창이고, .idx-progress는 동기화 진행 상태 창이다. */
+/* 카드 안의 확인 상자와 동기화 진행 상태: bg 바탕의 안쪽 상자(radius-md, 테두리).
+ * 확인 상자는 되돌리기 어려운 동작을 묻고, .idx-progress는 동기화 진행 상태를 보인다. */
 .conn-confirm,
 .idx-progress {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
   width: 100%;
-  padding: calc(var(--space-4) + var(--space-3)) var(--space-4) var(--space-4);
-  background: var(--color-paper);
-  border: 1px solid var(--color-ink);
-  box-shadow: var(--shadow-hard);
-  color: var(--color-on-paper);
-}
-
-.conn-confirm::after,
-.idx-progress::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: var(--space-4);
-  background:
-    linear-gradient(var(--color-paper) 0 0) right var(--space-2) center / var(--space-2)
-      var(--space-2) no-repeat,
-    linear-gradient(var(--color-border) 0 0) right var(--space-5) center / var(--space-2)
-      var(--space-2) no-repeat,
-    var(--color-ink);
-  border-bottom: 1px solid var(--color-ink);
-  pointer-events: none;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
 }
 
 .conn-confirm > p,
@@ -143,12 +110,6 @@
 
 .idx-progress .progress {
   width: 100%;
-}
-
-/* 진행 막대: ink 테두리(공용 .progress) + ink 채움. 어두운 바탕용 accent는 시트·종이 위에서 대비가 낮아 쓰지 않는다. */
-.idx-progress .progress-indeterminate::after {
-  background-color: var(--color-ink);
-  background-image: none;
 }
 
 /* 알림 영역은 비어 있어도 화면에 남겨 두어야 내용이 생길 때 화면낭독기가 읽는다. 비어 있을 때 생기는 간격만 뺀다. */
@@ -163,7 +124,7 @@
   gap: var(--space-2);
   width: 100%;
   padding-top: var(--space-3);
-  border-top: 1px dashed var(--color-ink);
+  border-top: 1px solid var(--color-divider);
 }
 
 .conn-docs h3,
@@ -180,7 +141,7 @@
   gap: var(--space-3);
   width: 100%;
   padding-top: var(--space-3);
-  border-top: 1px dashed var(--color-ink);
+  border-top: 1px solid var(--color-divider);
 }
 
 .idx-notice:empty {
@@ -211,30 +172,12 @@
   justify-self: start;
 }
 
-/* 네이티브 select의 둥근 화살표 대신 직각 삼각형 두 개로 화살표를 그린다. 색은 글자색이다. */
-/* 입력창: 종이 바탕 + ink 테두리 + 어두운 글자(채팅 입력창과 같은 모양). 포커스 링은 ink다(밝은 서피스 목록).
- * 포커스·오류 상태의 테두리 색은 공용 .input보다 명시도를 높여 덮는다. */
-.conn .input,
-.conn .input:focus-visible {
-  background-color: var(--color-paper);
-  border-color: var(--color-ink);
-  color: var(--color-on-paper);
-}
-
-.conn .input[aria-invalid="true"] {
-  border-color: var(--color-paper-error);
-}
-
-.conn .input::placeholder {
-  color: var(--color-on-paper-muted);
-}
-
 .idx select.input {
   appearance: none;
   padding-right: var(--space-6);
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--color-on-paper) 50%),
-    linear-gradient(135deg, var(--color-on-paper) 50%, transparent 50%);
+    linear-gradient(45deg, transparent 50%, var(--color-text) 50%),
+    linear-gradient(135deg, var(--color-text) 50%, transparent 50%);
   background-position:
     calc(100% - var(--space-4) - 4px) center,
     calc(100% - var(--space-4)) center;

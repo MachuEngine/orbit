@@ -1,8 +1,7 @@
 /* 헤더 알림 버튼 */
 .notify-bell {
   position: relative;
-  min-width: var(--control-height);
-  padding-inline: var(--space-3);
+  flex: none;
 }
 
 .notify-badge {
@@ -11,19 +10,19 @@
   right: calc(var(--space-1) * -1);
   min-width: 1.25rem;
   padding: 0 var(--space-1);
-  background: var(--color-ink);
-  border: 1px solid var(--color-paper);
-  color: var(--color-paper);
+  background: var(--color-primary);
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-pill);
+  color: var(--color-on-primary);
   font-size: var(--text-xs);
   font-weight: var(--font-weight-semibold);
   line-height: 1.25rem;
   text-align: center;
 }
 
-/* 패널: 오른쪽에 떠 있는 레트로 창(어두운 섬, .surface-dark). 머리는 ink 타이틀바, 바깥은 border 색 테두리와 도트 그림자다.
- * 읽는 목록이라 본문은 어두운 바탕(surface)을 유지한다. 좁은 화면(375px)에서는 화면 너비를 거의 다 쓴다.
+/* 패널: 오른쪽에 떠 있는 흰 패널(radius-lg, shadow-float). 좁은 화면(375px)에서는 화면 너비를 거의 다 쓴다.
  * 포커스를 받는 .notify-panel이 스크롤 컨테이너다(방향키·PageDown이 바로 동작한다).
- * 스크롤하는 요소의 의사 요소는 그림자가 잘리므로 도트 그림자는 패널을 감싸는 .notify-frame에 그린다. */
+ * 스크롤하는 요소는 그림자가 잘리므로 그림자와 모서리 자르기는 패널을 감싸는 .notify-frame이 맡는다. */
 body.notify-scroll-lock {
   overflow: hidden;
 }
@@ -42,35 +41,31 @@ body.notify-scroll-lock {
 
 .notify-frame {
   position: fixed;
-  inset: var(--space-3) calc(var(--space-3) + 3px) var(--space-3) auto;
+  inset: var(--space-3) var(--space-3) var(--space-3) auto;
   z-index: 40;
-  isolation: isolate;
   display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  animation: notify-in var(--motion-base) var(--ease-standard);
 }
 
-/* 창 뒤에서 오른쪽 아래로 3px 어긋난 도트 판(.retro-dither와 같은 모양) */
-.notify-frame::before {
-  content: "";
-  position: absolute;
-  inset: 3px -3px -3px 3px;
-  z-index: -1;
-  background-image: conic-gradient(
-    var(--color-text) 25%,
-    transparent 0 50%,
-    var(--color-text) 0 75%,
-    transparent 0
-  );
-  background-size: 2px 2px;
+@keyframes notify-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
 }
 
 .notify-panel {
   display: flex;
   flex-direction: column;
   width: min(26rem, 100vw);
-  max-width: calc(100vw - var(--space-5) - 3px);
+  max-width: calc(100vw - var(--space-5));
   min-height: 0;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
   /* 위에 붙은 머리(.notify-head, sticky)보다 큰 값. Shift+Tab으로 올라갈 때 포커스 요소가 머리 뒤에 가려지지 않는다. */
   scroll-padding-top: calc(var(--space-6) + var(--space-4));
   overflow-y: auto;
@@ -100,9 +95,9 @@ body.notify-scroll-lock {
   z-index: 1;
   flex: none;
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
-  background: var(--color-ink);
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-paper);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text);
 }
 
 .notify-head .btn {
@@ -111,9 +106,8 @@ body.notify-scroll-lock {
 }
 
 .notify-title {
-  font-family: var(--font-pixel);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-regular);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
 }
 
 .notify-section {
@@ -151,7 +145,7 @@ body.notify-scroll-lock {
   list-style: none;
 }
 
-/* 항목은 박스 없이 1px 구분선으로 나눈다. 읽지 않은 항목은 왼쪽 accent 막대로 표시한다. */
+/* 항목은 박스 없이 1px 구분선으로 나눈다. 읽지 않은 항목은 왼쪽 primary 막대로 표시한다. */
 .notify-item {
   display: flex;
   align-items: flex-start;
@@ -163,7 +157,7 @@ body.notify-scroll-lock {
 }
 
 .notify-item[data-read="false"] {
-  border-left-color: var(--color-accent);
+  border-left-color: var(--color-primary);
 }
 
 .notify-item-body {
@@ -227,7 +221,7 @@ body.notify-scroll-lock {
 .notify-check input {
   width: 1.25rem;
   height: 1.25rem;
-  accent-color: var(--color-accent);
+  accent-color: var(--color-primary);
 }
 
 .notify-field select {
@@ -235,6 +229,7 @@ body.notify-scroll-lock {
   padding: var(--space-1) var(--space-3);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   color: var(--color-text);
   font: inherit;
 }
